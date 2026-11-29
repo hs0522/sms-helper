@@ -4240,8 +4240,8 @@ class AppTest(unittest.TestCase):
         self.assertEqual(mf['name'], '마래푸 문자 도우미')
         self.assertEqual(mf['short_name'], '문자도우미')
         self.assertEqual(mf['display'], 'standalone')
-        self.assertEqual(mf['background_color'], '#f6f7fb')
-        self.assertEqual(mf['theme_color'], '#4f46e5')
+        self.assertEqual(mf['background_color'], '#fdf8fa')
+        self.assertEqual(mf['theme_color'], '#e27396')
         # Capacitor/TWA 래딩을 위해 모두 상대경로
         self.assertEqual(mf['start_url'], './index.html')
         self.assertEqual(mf['scope'], './')
@@ -4273,7 +4273,7 @@ class AppTest(unittest.TestCase):
         self.assertEqual(meta['capable'], 'yes')
         self.assertEqual(meta['bar'], 'default')
         self.assertEqual(meta['title'], '문자도우미')
-        self.assertEqual(meta['theme'], '#4f46e5')
+        self.assertEqual(meta['theme'], '#e27396')
         self.assertEqual(meta['manifest'], 'manifest.webmanifest')
         self.assertEqual(meta['appleIcon'], 'icons/icon-180.png')
         self.assertTrue(os.path.exists(os.path.join(ROOT, meta['appleIcon'])))
@@ -4290,6 +4290,60 @@ class AppTest(unittest.TestCase):
         self.assertEqual(status['status'], 200)
         self.assertEqual(status['name'], '마래푸 문자 도우미')
         self.assertTrue(all(status['icons']), status)
+
+    # ============================================================== 소프트 핑크 3D 테마 (v1.4.14)
+    def test_soft_pink_theme_tokens(self):
+        """쨍한 핫핑크·인디고가 남아 있지 않고, 은은한 소프트 로즈 토큰을 쓰는지."""
+        css = open(os.path.join(ROOT, 'styles.css'), encoding='utf-8').read()
+        for token in ('--bg: #FDF8FA', '--card: #FFFFFF', '--accent: #E27396',
+                      '--accent-dark: #D45D84', '--tint: #FDF0F5', '--ink: #1C191B'):
+            with self.subTest(token=token):
+                self.assertIn(token, css, f'{token} 토큰이 없다')
+        # 쨍한 색·예전 인디고가 남아 있으면 안 된다
+        for bad in ('#F43F7A', '#FF1493', '#FF69B4', '#5B5FE9', '#4F46E5', 'rgba(91, 95, 233'):
+            with self.subTest(bad=bad):
+                self.assertNotIn(bad, css, f'쨍한/예전 색 {bad} 가 남아 있다')
+
+        # 화면에 실제로 어떻게 칠해졌는지 — 3D 입체(그라데이션 + 그림자)와 로즈 포커스 링
+        info = self.js("""() => {
+          const cs = el => getComputedStyle(el);
+          const root = cs(document.documentElement);
+          const body = cs(document.body);
+          const primary = document.querySelector('.primary');
+          const tab = document.querySelector('.tab.is-active');
+          const panel = document.querySelector('.panel');
+          return {
+            bodyBg: body.backgroundColor,
+            accent: root.getPropertyValue('--accent').trim(),
+            accentDeep: root.getPropertyValue('--accent-deep').trim(),
+            primaryBg: cs(primary).backgroundImage,
+            primaryShadow: cs(primary).boxShadow,
+            tabBg: cs(tab).backgroundImage,
+            tabColor: cs(tab).color,
+            panelShadow: cs(panel).boxShadow,
+          };
+        }""")
+        self.assertEqual(info['accent'], '#E27396')
+        self.assertIn('linear-gradient', info['primaryBg'], '주요 버튼이 3D 그라데이션이 아니다')
+        self.assertNotEqual(info['primaryShadow'], 'none', '주요 버튼에 그림자가 없다')
+        self.assertIn('linear-gradient', info['tabBg'], '활성 탭이 말랑한 그라데이션이 아니다')
+        self.assertNotEqual(info['panelShadow'], 'none', '패널에 다층 그림자가 없다')
+
+        # 가독성 — 본문 글씨는 아주 진하고, 작은 로즈 글씨도 틴트 위에서 4.5:1 이상
+        def lum(hexstr):
+            h = hexstr.lstrip('#')
+            r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+            f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+            return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+        def ratio(a, b):
+            la, lb = lum(a), lum(b)
+            hi, lo = max(la, lb), min(la, lb)
+            return (hi + 0.05) / (lo + 0.05)
+
+        self.assertGreaterEqual(ratio('#1C191B', '#FDF8FA'), 10, '본문 글씨 대비가 낮다')
+        self.assertGreaterEqual(ratio(info['accentDeep'], '#FDF0F5'), 4.5,
+                                '틴트 위 작은 로즈 글씨 대비가 4.5:1 미만이다')
 
     # ============================================================== 스크린샷 산출물
     def test_screenshots_exist_after_capture(self):
@@ -5039,7 +5093,7 @@ class AppTest(unittest.TestCase):
         m = re.search(r"var VERSION = '(v\d+\.\d+\.\d+)';", sw)
         self.assertIsNotNone(m, 'sw.js에 VERSION이 있다')
         ver = m.group(1)
-        self.assertEqual(ver, 'v1.4.13')
+        self.assertEqual(ver, 'v1.4.14')
         self.assertIn("'js/sync.js'", sw)
         # 새 파일(동호수 타입표)도 오프라인 캐시에 들어간다
         self.assertIn("'js/maraepu-types.js'", sw)
@@ -5050,11 +5104,11 @@ class AppTest(unittest.TestCase):
         with open(os.path.join(ROOT, 'index.html'), encoding='utf-8') as f:
             html = f.read()
         for f_ in ('icons', 'maraepu-types', 'core', 'templates', 'sync', 'app'):
-            self.assertIn(f'js/{f_}.js?v=1.4.13', html)
-        self.assertIn('styles.css?v=1.4.13', html)
+            self.assertIn(f'js/{f_}.js?v=1.4.14', html)
+        self.assertIn('styles.css?v=1.4.14', html)
         gradle = open(os.path.join(ROOT, 'android/app/build.gradle'), encoding='utf-8').read()
-        self.assertIn('versionCode 28', gradle)
-        self.assertIn("versionName '1.4.13'", gradle)
+        self.assertIn('versionCode 29', gradle)
+        self.assertIn("versionName '1.4.14'", gradle)
 
     def test_v1413_home_icons_white_background(self):
         """홈 화면·앱 아이콘은 흰 배경에 말풍선 56~60% — 삼성 스쿼클·원형 마스크에 잘리지 않게."""

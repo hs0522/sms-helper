@@ -19,14 +19,14 @@ html body {
   align-items: center;
   gap: 4px;
   padding: 0 6px 0 10px;
-  background: rgba(255, 255, 255, .97);
+  background: linear-gradient(180deg, rgba(255, 253, 254, .97) 0%, rgba(255, 249, 251, .95) 100%);
   backdrop-filter: saturate(180%) blur(12px);
-  border-bottom: 1px solid var(--line, #E5E7EB);
-  box-shadow: 0 1px 6px rgba(17, 18, 28, .05);
+  border-bottom: 1px solid var(--line, #F1E3E9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 6px rgba(212, 93, 132, .07);
   -webkit-user-select: none;
   user-select: none;
   font-size: 12px;
-  color: var(--ink, #17181C);
+  color: var(--ink, #1C191B);
 }
 
 .wbar-drag {
@@ -51,7 +51,7 @@ html body {
 .wbar-web {
   font-size: 10.5px;
   font-weight: 600;
-  color: var(--muted2, #A7AAB5);
+  color: var(--muted2, #ABA0A6);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -61,7 +61,7 @@ html body {
   -webkit-app-region: no-drag;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--muted, #8A8D99);
+  color: var(--muted, #8E8289);
   height: 24px;
   border-radius: 8px;
   padding: 0 8px;
@@ -73,20 +73,22 @@ html body {
   white-space: nowrap;
   transition: background .12s, color .12s, border-color .12s;
 }
-.wbar-btn:hover { background: #EDEFF5; color: var(--ink, #17181C); }
-.wbar-btn.is-close:hover { background: #FDECEE; color: var(--danger, #D14343); }
+.wbar-btn:hover { background: #F6EBF0; color: var(--ink, #1C191B); }
+.wbar-btn.is-close:hover { background: #FDECEF; color: var(--danger, #C24A5A); }
 .wbar-pin.is-on {
-  background: var(--tint, #EEF0FF);
-  border-color: #DCE0FB;
-  color: var(--accent-dark, #4F46E5);
+  background: var(--accent-grad-soft, linear-gradient(180deg, #FCE7EF 0%, #F8D9E5 100%));
+  border-color: #F3BFD2;
+  color: var(--accent-deep, #AA3B5E);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .9), 0 1px 3px rgba(212, 93, 132, .14);
 }
 .wbar-update {
-  background: var(--tint, #EEF0FF);
-  border-color: #D9DCFB;
-  color: var(--accent-dark, #4F46E5);
+  background: var(--accent-grad-soft, linear-gradient(180deg, #FCE7EF 0%, #F8D9E5 100%));
+  border-color: #F3BFD2;
+  color: var(--accent-deep, #AA3B5E);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .9), 0 1px 3px rgba(212, 93, 132, .14);
   margin-right: 2px;
 }
-.wbar-update:hover { background: #E5E6FD; }
+.wbar-update:hover { filter: brightness(.985); }
 
 /* 모달·목록 시트가 상단 바를 덮지 않게 */
 .modal, .sheet { top: var(--wbar-h); }
