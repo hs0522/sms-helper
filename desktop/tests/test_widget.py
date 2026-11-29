@@ -290,6 +290,20 @@ class WidgetScriptTest(unittest.TestCase):
         self.assertIn("#wbtn-pin", self.css)
         self.assertIn(".wbar-pin.is-on", self.css)
 
+    def test_top_bar_is_clean_white(self):
+        """v1.0.6 — 위젯 상단 바도 순백에 뉴트럴 선, 핑크는 핀·업데이트 버튼 같은 포인트에만."""
+        # 분홍빛이 깔린 상단 바 배경·그림자가 남아 있지 않다
+        for bad in ('rgba(255, 253, 254', 'rgba(255, 249, 251',
+                    '#F1E3E9', '#F6EBF0', '#1C191B', '#ABA0A6'):
+            with self.subTest(bad=bad):
+                self.assertNotIn(bad, self.css, f'분홍 톤 {bad} 가 상단 바에 남아 있다')
+        self.assertIn('background: rgba(255, 255, 255, .97)', self.css)
+        self.assertIn('var(--line, #E5E7EB)', self.css)
+        # 핀·업데이트는 포인트라 핑크 그라데이션 그대로
+        self.assertIn('var(--accent-grad-soft', self.css)
+        # 흐림은 가볍게만 (12px → 8px)
+        self.assertNotIn('blur(12px)', self.css)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
