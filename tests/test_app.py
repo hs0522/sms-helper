@@ -5039,7 +5039,7 @@ class AppTest(unittest.TestCase):
         m = re.search(r"var VERSION = '(v\d+\.\d+\.\d+)';", sw)
         self.assertIsNotNone(m, 'sw.js에 VERSION이 있다')
         ver = m.group(1)
-        self.assertEqual(ver, 'v1.4.12')
+        self.assertEqual(ver, 'v1.4.13')
         self.assertIn("'js/sync.js'", sw)
         # 새 파일(동호수 타입표)도 오프라인 캐시에 들어간다
         self.assertIn("'js/maraepu-types.js'", sw)
@@ -5050,11 +5050,53 @@ class AppTest(unittest.TestCase):
         with open(os.path.join(ROOT, 'index.html'), encoding='utf-8') as f:
             html = f.read()
         for f_ in ('icons', 'maraepu-types', 'core', 'templates', 'sync', 'app'):
-            self.assertIn(f'js/{f_}.js?v=1.4.12', html)
-        self.assertIn('styles.css?v=1.4.12', html)
+            self.assertIn(f'js/{f_}.js?v=1.4.13', html)
+        self.assertIn('styles.css?v=1.4.13', html)
         gradle = open(os.path.join(ROOT, 'android/app/build.gradle'), encoding='utf-8').read()
-        self.assertIn('versionCode 27', gradle)
-        self.assertIn("versionName '1.4.12'", gradle)
+        self.assertIn('versionCode 28', gradle)
+        self.assertIn("versionName '1.4.13'", gradle)
+
+    def test_v1413_home_icons_white_background(self):
+        """홈 화면·앱 아이콘은 흰 배경에 말풍선 56~60% — 삼성 스쿼클·원형 마스크에 잘리지 않게."""
+        import numpy as np
+        from PIL import Image
+
+        with open(os.path.join(ROOT, 'index.html'), encoding='utf-8') as f:
+            html = f.read()
+        # iOS 는 180(흰 배경)만 고른다 — 192(투명)를 같이 두면 그쪽을 골라 까맣게 나온다
+        apple = re.findall(r'<link rel="apple-touch-icon"[^>]*href="([^"]+)"', html)
+        self.assertEqual(apple, ['icons/icon-180.png'])
+
+        def art_frac(path):
+            im = Image.open(os.path.join(ROOT, path)).convert('RGBA')
+            a = np.asarray(im).astype(int)
+            ch = a[..., :3].max(2) - a[..., :3].min(2)
+            ys, xs = np.where((ch > 30) & (a[..., 3] > 8))
+            return (xs.max() - xs.min() + 1) / im.width, im.getpixel((0, 0))
+
+        # 일반 홈 화면 아이콘 — 캔버스의 56~60%가 말풍선, 귀퉁이는 불투명 흰색
+        for path in ('icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
+                     'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png'):
+            with self.subTest(path=path):
+                frac, corner = art_frac(path)
+                self.assertTrue(0.54 <= frac <= 0.61, f'{path} 말풍선 {frac:.3f}')
+                self.assertEqual(corner, (255, 255, 255, 255), f'{path} 모서리 흰 배경')
+
+        # maskable 은 가운데 80% 안전영역만 보이므로 캔버스에서는 46% 안쪽
+        frac, corner = art_frac('icons/icon-maskable-512.png')
+        self.assertTrue(0.44 <= frac <= 0.48, f'maskable {frac:.3f}')
+        self.assertEqual(corner, (255, 255, 255, 255))
+
+        # 적응형 앞면은 108dp 중 72dp만 보인다 — 그 안에서 58%
+        frac, corner = art_frac('android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png')
+        self.assertTrue(0.36 <= frac <= 0.41, f'adaptive foreground {frac:.3f}')
+        self.assertEqual(corner[3], 0, '앞면은 투명 배경(뒤에 흰 배경색이 깔린다)')
+
+        # 둥근 런처 아이콘 — 가운데는 흰 원, 귀퉁이는 투명
+        round_icon = Image.open(os.path.join(
+            ROOT, 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png')).convert('RGBA')
+        self.assertEqual(round_icon.getpixel((0, 0))[3], 0)
+        self.assertEqual(round_icon.getpixel((round_icon.width // 2, 20)), (255, 255, 255, 255))
 
     def test_t8_deal_combos_and_labels(self):
         # 계약 조건 안내 — 상단 구분(매매 가계약·약정·계약) + 12번과 같은 공통 매물칸

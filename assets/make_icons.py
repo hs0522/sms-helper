@@ -14,14 +14,23 @@
       흰색이 섞인 색을 되돌려(unmultiply) 흰 테두리가 남지 않게 한다.
 
 만드는 파일
-    icons/icon-512.png · icon-maskable-512.png · icon-192.png   웹 파비콘·PWA (투명)
+    icons/icon-512.png · icon-192.png                           웹 파비콘·PWA (흰 배경)
+    icons/icon-maskable-512.png                                 PWA maskable (흰 배경)
     icons/icon-180.png                                          iOS 홈 화면 (흰 배경)
-    icons/favicon.ico                                           브라우저 탭 (16·32·48)
+    icons/favicon.ico                                           브라우저 탭 (16·32·48, 투명)
     desktop/assets/icon.ico                                     윈도우 위젯 exe·설치판·바로가기
     android/.../mipmap-xxxhdpi/ic_launcher.png                  안드로이드 (흰 배경 432)
     android/.../mipmap-xxxhdpi/ic_launcher_round.png            둥근 런처용 (흰 원 432)
     android/.../mipmap-xxxhdpi/ic_launcher_foreground.png       adaptive icon 앞면 (투명 432)
     android/.../mipmap-anydpi-v26/ic_launcher*.xml              adaptive icon 정의
+
+배경과 여백
+    홈 화면·앱 아이콘은 모두 순백(#FFFFFF) 배경이다. 투명 배경이면 iOS 홈 화면이 투명 영역을
+    까맣게 칠하고, 안드로이드 적응형 아이콘도 테마에 따라 어둡게 보이기 때문이다.
+    말풍선은 마스크 안에서 보이는 크기가 캔버스의 58%가 되게 줄여 둔다. 삼성 One UI 스쿼클·원형
+    어느 마스크에서도 양옆이 잘리지 않고 사방에 흰 여백이 남는다(VISIBLE).
+    적응형 앞면은 108dp 캔버스 가운데 72dp만 보이므로 그만큼 더 작게(72/108) 그린다.
+    브라우저 탭용 favicon.ico 와 적응형 앞면(ic_launcher_foreground.png)만 투명으로 둔다.
 """
 import argparse
 import os
@@ -36,6 +45,13 @@ DOWNLOADS = os.path.dirname(os.path.dirname(ROOT)) + "/downloads"
 MASTER = os.path.join(HERE, "icon-source.png")
 WHITE = (255, 255, 255, 255)
 CLEAR = (0, 0, 0, 0)
+
+# 마스크 안에서 보이는 말풍선 크기 — 삼성 One UI 스쿼클·원형 마스크에서도 잘리지 않는 여백
+VISIBLE = 0.58
+# 적응형 아이콘은 108dp 캔버스 가운데 72dp만 보인다 — 그 비율만큼 더 작게 그린다
+ADAPTIVE = 72 / 108
+# maskable 은 가운데 80% 안전영역만 보인다 — 캔버스 밖 10%씩은 런처가 잘라낸다
+MASKABLE = 0.8
 
 
 # --------------------------------------------------------------------------- 배경 따기
@@ -160,10 +176,11 @@ def main(argv=None):
     os.makedirs(icons, exist_ok=True)
 
     jobs = [
-        (os.path.join(icons, "icon-512.png"), 512, 0.86, CLEAR, "square"),
-        (os.path.join(icons, "icon-192.png"), 192, 0.86, CLEAR, "square"),
-        (os.path.join(icons, "icon-180.png"), 180, 0.80, WHITE, "square"),   # iOS 홈 화면 — 흰 배경
-        (os.path.join(icons, "icon-maskable-512.png"), 512, 0.62, WHITE, "square"),
+        (os.path.join(icons, "icon-512.png"), 512, VISIBLE, WHITE, "square"),   # PWA·안드로이드 — 흰 배경
+        (os.path.join(icons, "icon-192.png"), 192, VISIBLE, WHITE, "square"),   # PWA·상단 로고 — 흰 배경
+        (os.path.join(icons, "icon-180.png"), 180, VISIBLE, WHITE, "square"),   # iOS 홈 화면 — 흰 배경
+        # 캔버스의 10%씩은 마스크 밖으로 잘리므로 안전영역 안에서 58%가 되게 그린다
+        (os.path.join(icons, "icon-maskable-512.png"), 512, VISIBLE * MASKABLE, WHITE, "square"),
     ]
     for path, size, ratio, bg, shape in jobs:
         render(art, size, ratio, bg, shape).save(path, "PNG", optimize=True)
@@ -175,9 +192,11 @@ def main(argv=None):
 
     res = os.path.join(ROOT, "android", "app", "src", "main", "res")
     android = [
-        (os.path.join(res, "mipmap-xxxhdpi", "ic_launcher.png"), 432, 0.72, WHITE, "square"),
-        (os.path.join(res, "mipmap-xxxhdpi", "ic_launcher_round.png"), 432, 0.62, WHITE, "circle"),
-        (os.path.join(res, "mipmap-xxxhdpi", "ic_launcher_foreground.png"), 432, 0.60, CLEAR, "square"),
+        (os.path.join(res, "mipmap-xxxhdpi", "ic_launcher.png"), 432, VISIBLE, WHITE, "square"),
+        (os.path.join(res, "mipmap-xxxhdpi", "ic_launcher_round.png"), 432, VISIBLE, WHITE, "circle"),
+        # 앞면은 108dp 캔버스라 72dp 안에서 58%가 되도록 줄인다
+        (os.path.join(res, "mipmap-xxxhdpi", "ic_launcher_foreground.png"), 432,
+         VISIBLE * ADAPTIVE, CLEAR, "square"),
     ]
     for path, size, ratio, bg, shape in android:
         os.makedirs(os.path.dirname(path), exist_ok=True)
