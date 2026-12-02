@@ -24,6 +24,7 @@ var PRECACHE = [
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/logo-mark.png',
   'icons/favicon.ico',
   'icons/icon-maskable-512.png'
 ].map(u);

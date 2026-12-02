@@ -18,6 +18,7 @@
 
 만드는 파일
     icons/icon-512.png · icon-192.png                           웹 파비콘·PWA (흰 배경)
+    icons/logo-mark.png                                         상단 바 로고 (투명, 여백 없이 크게)
     icons/icon-maskable-512.png                                 PWA maskable (흰 배경)
     icons/icon-180.png                                          iOS 홈 화면 (흰 배경)
     icons/favicon.ico                                           브라우저 탭 (16·32·48, 투명)
@@ -180,8 +181,10 @@ def main(argv=None):
 
     jobs = [
         (os.path.join(icons, "icon-512.png"), 512, VISIBLE, WHITE, "square"),   # PWA·안드로이드 — 흰 배경
-        (os.path.join(icons, "icon-192.png"), 192, VISIBLE, WHITE, "square"),   # PWA·상단 로고 — 흰 배경
+        (os.path.join(icons, "icon-192.png"), 192, VISIBLE, WHITE, "square"),   # PWA — 흰 배경
         (os.path.join(icons, "icon-180.png"), 180, VISIBLE, WHITE, "square"),   # iOS 홈 화면 — 흰 배경
+        # 상단 바 로고 — 흰 여백 없이 그대로 크게 (22px로 줄여도 말풍선이 읽힌다)
+        (os.path.join(icons, "logo-mark.png"), 128, 0.94, CLEAR, "square"),
         # 캔버스의 10%씩은 마스크 밖으로 잘리므로 안전영역 안에서 58%가 되게 그린다
         (os.path.join(icons, "icon-maskable-512.png"), 512, VISIBLE * MASKABLE, WHITE, "square"),
     ]
