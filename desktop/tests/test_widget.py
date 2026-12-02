@@ -46,7 +46,10 @@ class InjectionTest(unittest.TestCase):
             self.assertIn(element, out)
 
     def test_pin_button_is_icon_only(self):
-        """핀 버튼은 글자 없이 📌 만 — 이름은 aria-label·title 로 전한다."""
+        """핀 버튼은 글자 없이 선 아이콘 하나 — 이름은 aria-label·title 로 전한다.
+
+        (unslop: 앱 안의 다른 아이콘과 같은 24 격자·1.5 선 SVG 로 바꿨다. 이모지는 쓰지 않는다)
+        """
         out = prepare_www.inject_widget(self.html, "1.4.9")
         self.assertNotIn("pin-label", out)
         start = out.index('id="wbtn-pin"')
@@ -56,7 +59,11 @@ class InjectionTest(unittest.TestCase):
         self.assertIn('aria-label="항상 위 고정"', button)
         self.assertIn('title="항상 위 고정"', button)
         self.assertIn('aria-pressed=', button)
-        self.assertEqual(button[button.index(">") + 1:].strip(), "📌")
+        inner = button[button.index(">") + 1:].strip()
+        self.assertTrue(inner.startswith("<svg"), inner)
+        self.assertIn('stroke-width="1.5"', inner)
+        self.assertIn('aria-hidden="true"', inner)
+        self.assertTrue(inner.endswith("</svg>"), inner)
 
     def test_injection_is_idempotent(self):
         once = prepare_www.inject_widget(self.html, "1.4.9")
@@ -291,7 +298,7 @@ class WidgetScriptTest(unittest.TestCase):
         self.assertIn(".wbar-pin.is-on", self.css)
 
     def test_top_bar_is_clean_white(self):
-        """v1.0.6 — 위젯 상단 바도 순백에 뉴트럴 선, 핑크는 핀·업데이트 버튼 같은 포인트에만."""
+        """v1.0.7 — 위젯 상단 바도 순백에 뉴트럴 선, 핀은 블랙 한 칸·업데이트는 초록 B."""
         # 분홍빛이 깔린 상단 바 배경·그림자가 남아 있지 않다
         for bad in ('rgba(255, 253, 254', 'rgba(255, 249, 251',
                     '#F1E3E9', '#F6EBF0', '#1C191B', '#ABA0A6'):
@@ -299,8 +306,12 @@ class WidgetScriptTest(unittest.TestCase):
                 self.assertNotIn(bad, self.css, f'분홍 톤 {bad} 가 상단 바에 남아 있다')
         self.assertIn('background: rgba(255, 255, 255, .97)', self.css)
         self.assertIn('var(--line, #E5E7EB)', self.css)
-        # 핀·업데이트는 포인트라 핑크 그라데이션 그대로
-        self.assertIn('var(--accent-grad-soft', self.css)
+        # 핀은 블랙 포인트, 업데이트는 하단 주요 버튼과 같은 초록 B (unslop: 그라데이션·겹 그림자 없이)
+        self.assertIn('var(--sel, #18181B)', self.css)
+        self.assertIn('var(--action, #15803D)', self.css)
+        self.assertNotIn('#FDF0F5', self.css)
+        self.assertNotIn('#F3BFD2', self.css)
+        self.assertNotIn('accent-grad', self.css)
         # 흐림은 가볍게만 (12px → 8px)
         self.assertNotIn('blur(12px)', self.css)
 

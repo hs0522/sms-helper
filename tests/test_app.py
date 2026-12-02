@@ -4245,13 +4245,13 @@ class AppTest(unittest.TestCase):
         # Capacitor/TWA 래딩을 위해 모두 상대경로
         self.assertEqual(mf['start_url'], './index.html')
         self.assertEqual(mf['scope'], './')
-        srcs = [i['src'] for i in mf['icons']]
+        srcs = [i['src'].split('?')[0] for i in mf['icons']]
         self.assertIn('icons/icon-192.png', srcs)
         self.assertIn('icons/icon-512.png', srcs)
         for icon in mf['icons']:
             with self.subTest(icon=icon['src']):
                 self.assertFalse(icon['src'].startswith('/'), '절대경로 아이콘은 래딩 때 깨진다')
-                path = os.path.join(ROOT, icon['src'])
+                path = os.path.join(ROOT, icon['src'].split('?')[0])
                 self.assertTrue(os.path.exists(path), path)
                 with open(path, 'rb') as fh:
                     head = fh.read(24)
@@ -4275,8 +4275,8 @@ class AppTest(unittest.TestCase):
         self.assertEqual(meta['title'], '문자도우미')
         self.assertEqual(meta['theme'], '#FFFFFF')
         self.assertEqual(meta['manifest'], 'manifest.webmanifest')
-        self.assertEqual(meta['appleIcon'], 'icons/icon-180.png')
-        self.assertTrue(os.path.exists(os.path.join(ROOT, meta['appleIcon'])))
+        self.assertEqual(meta['appleIcon'].split('?')[0], 'icons/icon-180.png')
+        self.assertTrue(os.path.exists(os.path.join(ROOT, meta['appleIcon'].split('?')[0])))
         self.assertFalse(meta['appleIcon'].startswith('/'))
 
         # manifest가 실제로 내려오고 아이콘도 함께 열린다
@@ -4291,21 +4291,25 @@ class AppTest(unittest.TestCase):
         self.assertEqual(status['name'], '마래푸 문자 도우미')
         self.assertTrue(all(status['icons']), status)
 
-    # ============================================================== 맑은 화이트 + 핑크 포인트 (v1.4.15)
-    def test_v1415_clean_white_surface_tokens(self):
-        """바탕·카드·입력칸은 깨끗한 화이트, 분홍빛이 깔린 배경·선 규칙은 전부 걷어냈는지."""
+    # ============================================================== 블랙+화이트 안쪽 · 초록 B 주요 버튼 (v1.4.16)
+    def test_v1202_clean_white_surface_tokens(self):
+        """바탕·카드·입력칸은 깨끗한 화이트, 안쪽 선택은 블랙 한 점, 주요 버튼만 초록 B."""
         css = open(os.path.join(ROOT, 'styles.css'), encoding='utf-8').read()
+        # unslop — 회색은 세 역할(ink·label·muted)로 모았고, muted2 는 muted 와 같은 값이다
         for token in ('--bg: #FAFAFB', '--card: #FFFFFF', '--line: #E5E7EB',
-                      '--line-soft: #ECEEF2', '--ink: #18181B', '--muted2: #A1A1AA',
-                      '--accent: #E27396', '--tint: #FDF0F5'):
+                      '--line-soft: #ECEEF2', '--ink: #18181B', '--muted: #71717A',
+                      '--muted2: #71717A', '--accent: #18181B', '--accent-strong: #18181B',
+                      '--sel: #18181B', '--sel-ink: #FFFFFF', '--tint: #F4F4F5',
+                      '--action: #15803D', '--action-dark: #166534'):
             with self.subTest(token=token):
                 self.assertIn(token, css, f'{token} 토큰이 없다')
-        # 뿌연 분홍 배경·분홍 그레이 선·분홍 화이트 그라데이션이 남아 있으면 안 된다
+        # 뿌연 분홍 배경·핑크 틴트·핑크 포인트가 남아 있으면 안 된다
         for bad in ('#FDF8FA', '#F1E3E9', '#F6EBF0', '#FAF3F6', '#FFF3F8',
+                    '#E27396', '#C4466C', '#AA3B5E', '#FDF0F5', '#F3BFD2', '#FBE2EB',
                     'radial-gradient', '0%, #FFFBFC 100%)', '0%, #FFFCFD 100%)',
                     '0%, #FFFAFC 100%)', '0%, #FCF4F7 100%)'):
             with self.subTest(bad=bad):
-                self.assertNotIn(bad, css, f'분홍빛 배경 규칙 {bad} 가 남아 있다')
+                self.assertNotIn(bad, css, f'분홍/예전 톤 {bad} 가 남아 있다')
         # 쨍한 색·예전 인디고도 없다
         for bad in ('#F43F7A', '#FF1493', '#FF69B4', '#5B5FE9', '#4F46E5'):
             with self.subTest(bad=bad):
@@ -4384,8 +4388,8 @@ class AppTest(unittest.TestCase):
                 self.assertEqual(val['img'], 'none', f'{key} 박스에 분홍 그라데이션이 남아 있다')
                 self.assertTrue(neutral(val['bg']), f'{key} 박스 바탕에 색기가 있다: {val["bg"]}')
 
-    def test_v1415_pink_only_on_point_elements(self):
-        """선택된 탭·세그·주요 버튼·단위 배지·선택된 목록 항목에만 핑크가 또렷하게 남는지."""
+    def test_v1202_black_selection_and_green_action(self):
+        """고른 탭·세그·스위치·단위 배지는 블랙 채움+흰 글씨, 하단 주요 버튼만 초록 B인지."""
         info = self.js("""() => {
           const cs = el => getComputedStyle(el);
           const r = {};
@@ -4396,11 +4400,14 @@ class AppTest(unittest.TestCase):
           const unit = document.querySelector('.unit-toggle');
           const row = document.querySelector('.row.is-active');
           r.tabBg = cs(tab).backgroundImage;
+          r.tabBgColor = cs(tab).backgroundColor;
           r.tabColor = cs(tab).color;
           r.tabOffBg = cs(tabOff).backgroundColor;
           r.tabOffColor = cs(tabOff).color;
           r.segBg = seg ? cs(seg).backgroundImage : null;
+          r.segColor = seg ? cs(seg).backgroundColor : null;
           r.primaryBg = cs(primary).backgroundImage;
+          r.primaryColor = cs(primary).backgroundColor;
           r.primaryShadow = cs(primary).boxShadow;
           r.unitBg = unit ? cs(unit).backgroundColor : null;
           r.unitColor = unit ? cs(unit).color : null;
@@ -4418,16 +4425,34 @@ class AppTest(unittest.TestCase):
             r, g, b = parts(s)[:3]
             return r > g and b > g and (r - g) >= 3
 
-        # 포인트 요소 — 핑크가 또렷하게
-        self.assertIn('linear-gradient', info['tabBg'], '활성 탭이 핑크 칩이 아니다')
-        self.assertIn('linear-gradient', info['primaryBg'], '주요 버튼이 핑크 그라데이션이 아니다')
-        self.assertNotEqual(info['primaryShadow'], 'none', '주요 버튼에 그림자가 없다')
+        def greenish(s):
+            r, g, b = parts(s)[:3]
+            return g > r and g > b and (g - r) >= 30
+
+        def dark(s):
+            r, g, b = parts(s)[:3]
+            return max(r, g, b) <= 40
+
+        # 안쪽에서 고른 것 — 블랙 채움 + 흰 글씨 (색을 골라도 촌스러워지지 않는다)
+        self.assertEqual(info['tabBg'], 'none', '활성 탭에 그라데이션이 남아 있다')
+        self.assertTrue(dark(info['tabBgColor']), f'활성 탭이 블랙이 아니다: {info["tabBgColor"]}')
+        self.assertEqual(info['tabColor'], 'rgb(255, 255, 255)', f'활성 탭 글씨가 흰색이 아니다: {info["tabColor"]}')
         if info['segBg'] is not None:
-            self.assertIn('linear-gradient', info['segBg'], '선택된 세그먼트가 핑크가 아니다')
+            self.assertEqual(info['segBg'], 'none', '선택된 세그먼트에 그라데이션이 남아 있다')
+            self.assertTrue(dark(info['segColor']), f'선택된 세그먼트가 블랙이 아니다: {info["segColor"]}')
         if info['unitBg'] is not None:
-            self.assertTrue(pinkish(info['unitBg']), f'동·호 단위 배지가 핑크가 아니다: {info["unitBg"]}')
+            self.assertTrue(dark(info['unitBg']), f'동·호 단위 배지가 블랙이 아니다: {info["unitBg"]}')
+            self.assertEqual(info['unitColor'], 'rgb(255, 255, 255)', f'단위 배지 글씨가 흰색이 아니다: {info["unitColor"]}')
+
+        # 하단 주요 버튼(복사하기)만 초록 B — 흰 글씨
+        self.assertEqual(info['primaryBg'], 'none', '주요 버튼에 그라데이션이 남아 있다')
+        self.assertTrue(greenish(info['primaryColor']), f'주요 버튼이 초록 B가 아니다: {info["primaryColor"]}')
+        self.assertNotEqual(info['primaryShadow'], 'none', '주요 버튼에 그림자가 없다')
+
+        # 목록에서 고른 줄은 옅은 회색 면 — 무채색이고 테두리가 있다
         if info['rowBg'] is not None:
-            self.assertTrue(pinkish(info['rowBg']), f'선택된 목록 항목이 핑크가 아니다: {info["rowBg"]}')
+            r, g, b = parts(info['rowBg'])[:3]
+            self.assertLessEqual(max(r, g, b) - min(r, g, b), 3, f'선택된 목록 항목에 색기가 있다: {info["rowBg"]}')
             self.assertNotEqual(info['rowShadow'], 'none', '선택된 목록 항목에 테두리가 없다')
 
         # 비선택 요소는 흰 바탕 + 또렷한 진한 글씨
@@ -4448,11 +4473,12 @@ class AppTest(unittest.TestCase):
 
         self.assertGreaterEqual(ratio('#18181B', '#FFFFFF'), 10, '본문 글씨 대비가 낮다')
         self.assertGreaterEqual(ratio('#18181B', '#FAFAFB'), 10, '본문 글씨 대비가 낮다')
+        self.assertGreaterEqual(ratio('#15803D', '#FFFFFF'), 4.5, '초록 버튼 위 흰 글씨 대비가 4.5:1 미만이다')
         accent_deep = self.js("() => getComputedStyle(document.documentElement).getPropertyValue('--accent-deep').trim()")
-        self.assertGreaterEqual(ratio(accent_deep, '#FDF0F5'), 4.5,
-                                '틴트 위 작은 로즈 글씨 대비가 4.5:1 미만이다')
+        self.assertGreaterEqual(ratio(accent_deep, '#F4F4F5'), 4.5,
+                                '옅은 면 위 작은 글씨 대비가 4.5:1 미만이다')
         self.assertGreaterEqual(ratio(accent_deep, '#FFFFFF'), 4.5,
-                                '흰 바탕 위 로즈 글씨 대비가 4.5:1 미만이다')
+                                '흰 바탕 위 작은 글씨 대비가 4.5:1 미만이다')
 
     # ============================================================== 스크린샷 산출물
     def test_screenshots_exist_after_capture(self):
@@ -5202,7 +5228,7 @@ class AppTest(unittest.TestCase):
         m = re.search(r"var VERSION = '(v\d+\.\d+\.\d+)';", sw)
         self.assertIsNotNone(m, 'sw.js에 VERSION이 있다')
         ver = m.group(1)
-        self.assertEqual(ver, 'v1.4.15')
+        self.assertEqual(ver, 'v1.4.16')
         self.assertIn("'js/sync.js'", sw)
         # 새 파일(동호수 타입표)도 오프라인 캐시에 들어간다
         self.assertIn("'js/maraepu-types.js'", sw)
@@ -5213,11 +5239,11 @@ class AppTest(unittest.TestCase):
         with open(os.path.join(ROOT, 'index.html'), encoding='utf-8') as f:
             html = f.read()
         for f_ in ('icons', 'maraepu-types', 'core', 'templates', 'sync', 'app'):
-            self.assertIn(f'js/{f_}.js?v=1.4.15', html)
-        self.assertIn('styles.css?v=1.4.15', html)
+            self.assertIn(f'js/{f_}.js?v=1.4.16', html)
+        self.assertIn('styles.css?v=1.4.16', html)
         gradle = open(os.path.join(ROOT, 'android/app/build.gradle'), encoding='utf-8').read()
-        self.assertIn('versionCode 30', gradle)
-        self.assertIn("versionName '1.4.15'", gradle)
+        self.assertIn('versionCode 31', gradle)
+        self.assertIn("versionName '1.4.16'", gradle)
 
     def test_v1413_home_icons_white_background(self):
         """홈 화면·앱 아이콘은 흰 배경에 말풍선 56~60% — 삼성 스쿼클·원형 마스크에 잘리지 않게."""
@@ -5228,7 +5254,7 @@ class AppTest(unittest.TestCase):
             html = f.read()
         # iOS 는 180(흰 배경)만 고른다 — 192(투명)를 같이 두면 그쪽을 골라 까맣게 나온다
         apple = re.findall(r'<link rel="apple-touch-icon"[^>]*href="([^"]+)"', html)
-        self.assertEqual(apple, ['icons/icon-180.png'])
+        self.assertEqual(apple, ['icons/icon-180.png?v=1.4.16'])
 
         def art_frac(path):
             im = Image.open(os.path.join(ROOT, path)).convert('RGBA')

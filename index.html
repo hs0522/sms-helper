@@ -12,11 +12,11 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="description" content="마래푸중앙부동산 업무 문자 17종과 중개보수 계산기">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png?v=1.4.16">
 <link rel="icon" href="icons/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
-<link rel="stylesheet" href="styles.css?v=1.4.15">
+<link rel="stylesheet" href="styles.css?v=1.4.16">
 </head>
 <body>
 
@@ -28,18 +28,18 @@
   <nav class="stage-tabs" id="stage-tabs" aria-label="업무 단계"></nav>
   <div class="top-actions">
     <button class="sync-pill" id="sync-status" type="button" hidden aria-label="PC·폰 동기화 상태">동기화됨</button>
-    <button class="ghost has-ico" id="btn-sheet" type="button"><span data-icon="list" data-icon-size="14"></span><span class="btn-label">목록</span></button>
-    <button class="ghost has-ico" id="btn-settings" type="button"><span data-icon="settings" data-icon-size="14"></span><span class="btn-label">내 정보 설정</span></button>
+    <button class="ghost has-ico" id="btn-sheet" type="button"><span data-icon="list" data-icon-size="16"></span><span class="btn-label">목록</span></button>
+    <button class="ghost has-ico" id="btn-settings" type="button"><span data-icon="settings" data-icon-size="16"></span><span class="btn-label">내 정보 설정</span></button>
   </div>
 </header>
 
 <main class="layout" id="sms-view">
   <aside class="panel list-panel" id="list-panel">
     <div class="list-top">
-      <button class="ghost is-block has-ico" id="btn-tpl-new" type="button"><span data-icon="pen" data-icon-size="13"></span><span class="btn-label">+ 새 문구 추가</span></button>
+      <button class="ghost is-block has-ico" id="btn-tpl-new" type="button"><span data-icon="pen" data-icon-size="16"></span><span class="btn-label">새 문구 추가</span></button>
     </div>
     <div class="search-box">
-      <input class="inp" id="search" type="search" placeholder="검색 (예: 공동중개, 중개보수)" autocomplete="off" aria-label="문자 검색">
+      <input class="inp" id="search" type="search" placeholder="문자 검색" autocomplete="off" aria-label="문자 검색">
     </div>
     <div class="list-scroll" id="tpl-list"></div>
   </aside>
@@ -50,7 +50,7 @@
         <h2 id="form-title" class="card-title">집보기 일정 안내</h2>
       </div>
       <div class="head-actions">
-        <button class="ghost has-ico is-compact-btn" id="btn-vendor-list" type="button" hidden><span data-icon="list" data-icon-size="14"></span><span class="btn-label">목록</span></button>
+        <button class="ghost has-ico is-compact-btn" id="btn-vendor-list" type="button" hidden><span data-icon="list" data-icon-size="16"></span><span class="btn-label">목록</span></button>
         <button class="ghost" id="btn-reset" type="button">비우기</button>
       </div>
     </div>
@@ -72,7 +72,7 @@
     <textarea id="preview" class="preview" spellcheck="false" aria-label="문자 미리보기"></textarea>
     <div class="preview-foot">
       <span class="char-count" id="char-count"></span>
-      <button class="primary has-ico" id="btn-copy" type="button"><span data-icon="copy" data-icon-size="15"></span><span class="btn-label">문자 전체 복사하기</span></button>
+      <button class="primary has-ico" id="btn-copy" type="button"><span data-icon="copy" data-icon-size="16"></span><span class="btn-label">문자 전체 복사하기</span></button>
     </div>
   </section>
 </main>
@@ -87,12 +87,12 @@
   <div class="sheet-panel" role="dialog" aria-label="문자 목록">
     <div class="sheet-head">
       <div class="search-box is-grow">
-        <input class="inp" id="search-sheet" type="search" placeholder="검색 (예: 주차, 계약)" autocomplete="off" aria-label="문자 검색">
+        <input class="inp" id="search-sheet" type="search" placeholder="문자 검색" autocomplete="off" aria-label="문자 검색">
       </div>
       <button class="ghost" id="sheet-close" type="button">닫기</button>
     </div>
     <div class="sheet-add">
-      <button class="ghost is-block has-ico" id="btn-tpl-new-sheet" type="button"><span data-icon="pen" data-icon-size="13"></span><span class="btn-label">+ 새 문구 추가</span></button>
+      <button class="ghost is-block has-ico" id="btn-tpl-new-sheet" type="button"><span data-icon="pen" data-icon-size="16"></span><span class="btn-label">새 문구 추가</span></button>
     </div>
     <div class="list-scroll" id="sheet-list"></div>
   </div>
@@ -220,12 +220,12 @@
   <button class="snackbar-undo" id="snackbar-undo" type="button">되돌리기</button>
 </div>
 
-<script src="js/icons.js?v=1.4.15"></script>
-<script src="js/maraepu-types.js?v=1.4.15"></script>
-<script src="js/core.js?v=1.4.15"></script>
-<script src="js/templates.js?v=1.4.15"></script>
-<script src="js/sync.js?v=1.4.15"></script>
-<script src="js/app.js?v=1.4.15"></script>
+<script src="js/icons.js?v=1.4.16"></script>
+<script src="js/maraepu-types.js?v=1.4.16"></script>
+<script src="js/core.js?v=1.4.16"></script>
+<script src="js/templates.js?v=1.4.16"></script>
+<script src="js/sync.js?v=1.4.16"></script>
+<script src="js/app.js?v=1.4.16"></script>
 <script>
 /* 오프라인 캐시 — 웹에서 열었을 때만 등록한다(file:// 로컬 열기에서는 필요 없음) */
 (function () {

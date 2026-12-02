@@ -419,8 +419,8 @@
   function buildText(t) { return t.build(dataOf(t), ctx()); }
 
   var ICON = window.SMSIcons;
-  function iconSvg(name, size) { return ICON ? ICON.svg(name, size || 15) : ''; }
-  function dateIcon() { return ICON ? ICON.el('calendar', 13, 'date-ico') : el('span', 'date-ico'); }
+  function iconSvg(name, size) { return ICON ? ICON.svg(name, size || 16) : ''; }
+  function dateIcon() { return ICON ? ICON.el('calendar', 16, 'date-ico') : el('span', 'date-ico'); }
 
   function setCaretByDigits(input, digitIndex) {
     var val = input.value;
@@ -556,7 +556,7 @@
     var main = el('button', 'row-main');
     main.dataset.id = t.id;
     main.setAttribute('aria-label', (t.no ? t.no + '번 ' : '') + t.title);
-    if (ICON) main.appendChild(ICON.el(t.icon, 15, 'row-icon'));
+    if (ICON) main.appendChild(ICON.el(t.icon, 16, 'row-icon'));
     else main.appendChild(el('span', 'row-icon', ''));
     var wrap = el('span', 'row-text');
     var titleLine = el('span', 'row-title');
@@ -601,7 +601,7 @@
     // 폼을 다시 그리면 시간 칸이 사라지므로 열려 있던 휠 피커 팝업은 닫는다
     if (timePop && timePop.open) closeTimeWheel();
     box.innerHTML = '';
-    $('#form-title').innerHTML = iconSvg(t.icon, 15) + '<span class="title-text"></span>';
+    $('#form-title').innerHTML = iconSvg(t.icon, 16) + '<span class="title-text"></span>';
     var titleText = $('#form-title .title-text');
     if (titleText) titleText.textContent = t.title;
 
@@ -1486,7 +1486,7 @@
         var vBtn = el('button', 'ghost action-btn has-ico is-swap');
         vBtn.type = 'button';
         vBtn.dataset.action = 'vary';
-        vBtn.innerHTML = iconSvg('refresh', 13) + '<span>교체</span><span class="variant-no">' +
+        vBtn.innerHTML = iconSvg('refresh', 16) + '<span>교체</span><span class="variant-no">' +
           (vIdx + 1) + ' / ' + vList.length + '</span>';
         vLine.appendChild(vBtn);
         var pickedG = T.greetList(data);

@@ -1,15 +1,18 @@
-"""앱 아이콘 생성 — 핑크 유리 말풍선 아이콘 하나로 웹·PWA·iOS·안드로이드·윈도우 아이콘을 모두 만든다.
+"""앱 아이콘 생성 — 초록 B 말풍선(+흰 집 지붕) 아이콘 하나로 웹·PWA·iOS·안드로이드·윈도우 아이콘을 모두 만든다.
 
 쓰는 법
     python3 assets/make_icons.py
         커밋해 둔 `assets/icon-source.png`(투명 1024)로 모든 아이콘을 다시 만든다.
 
-    python3 assets/make_icons.py --raw ~/downloads/pink-glass-chat-icon.png
-        새 원본 PNG(순백 배경)에서 배경을 투명하게 따고 master 를 새로 만든 뒤 전부 다시 만든다.
+    python3 assets/make_icons.py --raw assets/icon-raw-green.png
+        지금 쓰는 초록 B 아이콘 원본(순백 배경 1254)으로 master 를 새로 만들고 전부 다시 만든다.
+
+    python3 assets/make_icons.py --raw ~/downloads/icon-ddukdak-theme-green.png
+        downloads 에서 받은 같은 원본으로 갈아탈 때 (2026-12-02 확정 · 초록 B `#22C55E`).
 
 원본에서 배경을 따는 방법 (순백 배경 → 투명)
-    · 물체는 핑크색(채도 있음), 그림자는 무채색 회색이라 `채도` 로 둘을 가른다.
-    · 테두리에서 이어진 아주 밝은 픽셀만 '바깥' 으로 보고 물체 안쪽(흰 점 3개·하이라이트)은 건드리지 않는다.
+    · 물체는 초록(채도 있음), 그림자는 무채색 회색이라 `채도` 로 둘을 가른다.
+    · 테두리에서 이어진 아주 밝은 픽셀만 '바깥' 으로 보고 물체 안쪽(흰 집 지붕)은 건드리지 않는다.
     · 테두리 픽셀은 주변 물체 색을 기준으로 덮인 비율(알파)을 계산해 안티앨리어싱을 살리고,
       흰색이 섞인 색을 되돌려(unmultiply) 흰 테두리가 남지 않게 한다.
 
@@ -163,7 +166,7 @@ def save_ico(art, path, sizes, ratio):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--raw", help="원본 PNG(순백 배경). 주면 master 를 새로 만든다")
-    ap.add_argument("--transparent-out", default=os.path.join(DOWNLOADS, "pink-glass-chat-icon-transparent.png"),
+    ap.add_argument("--transparent-out", default=os.path.join(DOWNLOADS, "icon-green-transparent.png"),
                     help="투명 처리한 전체 해상도 PNG 저장 경로")
     args = ap.parse_args(argv)
 
