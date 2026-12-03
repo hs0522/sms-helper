@@ -10,8 +10,8 @@ android {
         applicationId 'com.maraepu.smshelper'
         minSdk 24
         targetSdk 34
-        versionCode 31
-        versionName '1.4.16'
+        versionCode 32
+        versionName '1.4.17'
     }
 
     signingConfigs {

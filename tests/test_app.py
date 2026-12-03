@@ -123,6 +123,21 @@ class AppTest(unittest.TestCase):
     def wait(self, ms=120):
         self.page.wait_for_timeout(ms)
 
+    def cal_goto(self, year, month):
+        """달력 팝업을 year년 month월로 맞춘다 — 오늘 날짜와 상관없이 늘 같은 날짜를 고르게.
+        (테스트를 11월에 쓰고 12월에 돌려도 같은 결과가 나오도록 달만 먼저 맞춘다)"""
+        for _ in range(36):
+            m = re.search(r'(\d{4})년\s*(\d{1,2})월', self.page.inner_text('#calpop .cal-title'))
+            if not m:
+                return False
+            cy, cm = int(m.group(1)), int(m.group(2))
+            if (cy, cm) == (year, month):
+                return True
+            step = 1 if (cy * 12 + cm) < (year * 12 + month) else -1
+            self.page.click(f'#calpop [data-cal-nav="{step}"]')
+            self.wait(70)
+        return False
+
     # 금액 칸 한 벌의 모양 — 정렬 · 안쪽 '만원' · 아래 환산 줄
     MONEY_INFO_JS = """(sel) => {
       const inp = document.querySelector(sel);
@@ -368,7 +383,7 @@ class AppTest(unittest.TestCase):
     def test_account_parser(self):
         cases = [
             ('국민 479002-01-037629 박소미', '국민은행 479002-01-037629 박소미'),
-            ('박소미 하나 54791017281007', '하나은행 54791017281007 박소미'),
+            ('박소미 하나 54791017281007', '하나은행 547-910172-81007 박소미'),
             ('우리은행 1002-762-106047 황호선', '우리은행 1002-762-106047 황호선'),
             ('카카오뱅크 3333-01-1234567 김철수', '카카오뱅크 3333-01-1234567 김철수'),
             ('신한 110-123-456789', '신한은행 110-123-456789'),
@@ -1035,8 +1050,7 @@ class AppTest(unittest.TestCase):
         self.page.click('#fields [data-date="when"]')
         self.wait(100)
         self.assertTrue(self.page.is_visible('#calpop'))
-        self.page.click('#calpop [data-cal-nav="1"]')
-        self.wait(80)
+        self.assertTrue(self.cal_goto(2026, 12), '달력을 2026년 12월로 맞춘다')
         self.page.click('#calpop [data-cal-day="5"]')
         self.wait(120)
         self.assertIn('2026년 12월 5일 토요일', self.text())
@@ -1050,6 +1064,7 @@ class AppTest(unittest.TestCase):
         self.assertIn('(약정 일시)', self.text())
         self.page.click('#fields [data-date="when"]')
         self.wait(120)
+        self.assertTrue(self.cal_goto(2026, 11), '달력을 2026년 11월로 맞춘다')
         self.page.click('#calpop [data-cal-day="20"]')
         self.wait(120)
         self.page.click('#calpop [data-cal-close]')
@@ -1316,6 +1331,7 @@ class AppTest(unittest.TestCase):
                 self.wait(150)
                 self.page.click('#fields [data-date="moveinStart"]')
                 self.wait(160)
+                self.assertTrue(self.cal_goto(2026, 11), '달력을 2026년 11월로 맞춘다')
                 self.page.click('#calpop [data-cal-day="26"]')
                 self.wait(160)
                 self.page.click('#calpop [data-cal-fix="선호"]')
@@ -1337,16 +1353,14 @@ class AppTest(unittest.TestCase):
                 self.wait(150)
                 self.page.click('#fields [data-date="moveinStart"]')
                 self.wait(160)
-                self.page.click('#calpop [data-cal-nav="1"]')
-                self.wait(120)
+                self.assertTrue(self.cal_goto(2026, 12), '달력을 2026년 12월로 맞춘다')
                 self.page.click('#calpop [data-cal-day="1"]')
                 self.wait(160)
                 self.page.click('#calpop [data-cal-close]')
                 self.wait(150)
                 self.page.click('#fields [data-date="moveinEnd"]')
                 self.wait(160)
-                self.page.click('#calpop [data-cal-nav="1"]')
-                self.wait(120)
+                self.assertTrue(self.cal_goto(2026, 12), '달력을 2026년 12월로 맞춘다')
                 self.page.click('#calpop [data-cal-day="31"]')
                 self.wait(160)
                 self.page.click('#calpop [data-cal-close]')
@@ -1766,8 +1780,7 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.js("() => document.querySelectorAll('#fields .range-add .seg-btn').length"), 0)
         self.page.click('#fields [data-date="times__range"]')
         self.wait(120)
-        self.page.click('#calpop [data-cal-nav="1"]')
-        self.wait(80)
+        self.assertTrue(self.cal_goto(2026, 12), '달력을 2026년 12월로 맞춘다')
         self.page.click('#calpop [data-cal-day="5"]')
         self.wait(150)
 
@@ -1924,6 +1937,7 @@ class AppTest(unittest.TestCase):
         self.assertLessEqual(info['w'], pop_w - 16, '달력 폭 안에 들어간다')
 
         # 휠을 돌려 고르면 날짜 칸 글자와 미리보기가 바로 바뀐다
+        self.assertTrue(self.cal_goto(2026, 11), '달력을 2026년 11월로 맞춘다')
         self.page.click('#calpop [data-cal-day="26"]')
         self.wait(220)
         unset = self.wheel_value('#calpop')
@@ -2989,6 +3003,7 @@ class AppTest(unittest.TestCase):
         # 달력으로 일시를 고르면 24시간 표기로 들어간다
         self.page.click('#fields [data-date="when"]')
         self.wait(120)
+        self.assertTrue(self.cal_goto(2026, 11), '달력을 2026년 11월로 맞춘다')
         self.page.click('#calpop [data-cal-day="26"]')
         self.wait(120)
         self.pick_time('#calpop', None, '9', '30')
@@ -5104,6 +5119,7 @@ class AppTest(unittest.TestCase):
                 self.assertEqual(active(), '고정')
                 self.page.click('#fields [data-date="moveinStart"]')
                 self.wait(160)
+                self.assertTrue(self.cal_goto(2026, 11), '달력을 2026년 11월로 맞춘다')
                 self.page.click('#calpop [data-cal-day="26"]')
                 self.wait(160)
                 self.page.click('#calpop [data-cal-close]')
@@ -5121,8 +5137,7 @@ class AppTest(unittest.TestCase):
                 for field, day in (('moveinStart', 1), ('moveinEnd', 31)):
                     self.page.click(f'#fields [data-date="{field}"]')
                     self.wait(160)
-                    self.page.click('#calpop [data-cal-nav="1"]')
-                    self.wait(120)
+                    self.assertTrue(self.cal_goto(2026, 12), '달력을 2026년 12월로 맞춘다')
                     self.page.click(f'#calpop [data-cal-day="{day}"]')
                     self.wait(160)
                     self.page.click('#calpop [data-cal-close]')
@@ -5172,6 +5187,7 @@ class AppTest(unittest.TestCase):
         self.assertEqual(foot['names'], ['초기화', '닫기'])
         self.assertLess(foot['left'][0], foot['left'][1])
         self.assertAlmostEqual(foot['top'][0], foot['top'][1], delta=1.0, msg='같은 줄에 있어야 한다')
+        self.assertTrue(self.cal_goto(2026, 11), '달력을 2026년 11월로 맞춘다')
         self.page.click('#calpop [data-cal-day="26"]')
         self.wait(160)
         self.pick_time('#calpop', None, '10', '30')
@@ -5219,31 +5235,347 @@ class AppTest(unittest.TestCase):
                 finally:
                     ctx.close()
 
+    # ============================================================== 계약 저장·불러오기 · 계약관리 (v1.4.17)
+    CT_KEY = 'sms_helper_saved_contracts_v1'
+    JUNG_LINE = '당일 입금 가능하신 시간을 편하실 때 알려주시면, 그에 맞춰 확인하고 준비하고 있겠습니다.'
+
+    def ct_saved(self):
+        """계약관리에 저장된 목록 (localStorage)"""
+        return self.js("() => { try { return JSON.parse(localStorage.getItem('sms_helper_saved_contracts_v1') || '{}'); } catch (e) { return {}; } }")
+
+    def seed_contracts(self, contracts):
+        self.js("(c) => localStorage.setItem('sms_helper_saved_contracts_v1', JSON.stringify(c))", contracts)
+        self.page.reload(wait_until='networkidle')
+        self.wait(200)
+
+    def dday_date(self, days):
+        import datetime as _dt
+        return (_dt.date.today() + _dt.timedelta(days=days)).isoformat()
+
+    def sample_contracts(self):
+        return {'v': 1, 'list': [
+            {'id': 'c1', 'complex': '마포래미안푸르지오', 'dong': '105', 'ho': '901',
+             'trade': '매매', 'amount': 240000, 'deposit': '', 'rent': '',
+             'account': '국민 47900201037629 박소미', 'memo': '매수인 박소미',
+             'pay': {'gyeyak': [{'amount': 24000, 'date': {'date': self.dday_date(3), 'hour': 14, 'min': 0}}],
+                     'jung': [{'amount': 48000, 'date': {'date': self.dday_date(17), 'hour': 10, 'min': 0}}],
+                     'jan': [{'amount': '', 'date': {'date': self.dday_date(43), 'hour': 10, 'min': 0}}]},
+             'done': {}, 'createdAt': 1, 'updatedAt': 1},
+            {'id': 'c2', 'complex': '마포래미안푸르지오', 'dong': '204', 'ho': '101',
+             'trade': '전세', 'amount': 90000, 'deposit': '', 'rent': '',
+             'account': '우리은행 1002762106047 황호선', 'memo': '',
+             'pay': {'gyeyak': [{'amount': 9000, 'date': {'date': self.dday_date(0), 'hour': 11, 'min': 0}}],
+                     'jan': [{'amount': 81000, 'date': {'date': self.dday_date(30), 'hour': 10, 'min': 0}}]},
+             'done': {}, 'createdAt': 2, 'updatedAt': 2}
+        ]}
+
+    def test_v1417_account_hyphen_by_bank(self):
+        """계좌번호 — 숫자만 적으면 은행·자릿수에 맞춰 표준 하이픈을 넣는다 (이미 넣은 건 그대로 둔다)"""
+        cases = [
+            ('국민 47900201037629 박소미', '국민은행 479002-01-037629 박소미'),
+            ('국민 123456789012 박소미', '국민은행 1234-56-789012 박소미'),
+            ('국민 01012345678 박소미', '국민은행 010-1234-5678 박소미'),
+            ('신한 110123456789 황호선', '신한은행 110-123-456789 황호선'),
+            ('신한 11012345678 황호선', '신한은행 110-12-345678 황호선'),
+            ('우리 1002762106047 황호선', '우리은행 1002-762-106047 황호선'),
+            ('하나 54791017281007 황호선', '하나은행 547-910172-81007 황호선'),
+            ('농협 30112345678 홍길동', '농협은행 301-1234-5678 홍길동'),
+            ('농협 3011234567891 홍길동', '농협은행 301-1234-5678-91 홍길동'),
+            ('기업 123456789012 홍길동', 'IBK기업은행 123-456789-012 홍길동'),
+            ('카카오뱅크 3333011234567 김철수', '카카오뱅크 3333-01-1234567 김철수'),
+            ('토스뱅크 100012345678 이서연', '토스뱅크 1000-1234-5678 이서연'),
+            ('케이뱅크 123456789012 이서연', '케이뱅크 123-456-789012 이서연'),
+            ('새마을금고 1234567890123 홍길동', '새마을금고 1234-5678-90123 홍길동'),
+            ('우체국 12345678901234 홍길동', '우체국예금 123456-78-901234 홍길동'),
+            ('신협 1234567890123 홍길동', '신협 123-4567-890123 홍길동'),
+            ('수협 12345678901 홍길동', '수협은행 123-45-678901 홍길동'),
+            ('SC제일은행 12345678901 홍길동', 'SC제일은행 123-45-678901 홍길동'),
+            ('씨티 12345678901 홍길동', '한국씨티은행 123-456789-01 홍길동'),
+            ('부산 1234567890123 홍길동', '부산은행 123-4567-890123 홍길동'),
+            ('iM뱅크 123456789012 홍길동', '대구은행 123-45-6789012 홍길동'),
+            ('경남 1234567890123 홍길동', '경남은행 123-456-7890123 홍길동'),
+            # 자릿수가 표에 없거나 은행을 모르면 숫자 그대로
+            ('카카오뱅크 12345678901234 홍길동', '카카오뱅크 12345678901234 홍길동'),
+            ('산업은행 12345678901234 홍길동', '한국산업은행 12345678901234 홍길동'),
+            # 이미 하이픈이 있으면 사용자가 적은 모양 그대로
+            ('카카오뱅크 3333-01-1234567 김철수', '카카오뱅크 3333-01-1234567 김철수'),
+            ('국민 479002-01-037629 박소미', '국민은행 479002-01-037629 박소미'),
+            ('우리 1002-76-2106047 황호선', '우리은행 1002-76-2106047 황호선'),
+        ]
+        for raw, want in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(self.js('(v) => SMSCore.accountParse(v)', raw), want)
+        # 계좌 파서를 거치지 않은 값은 그대로 (formatAccountNumber 단독)
+        self.assertEqual(self.js("() => SMSCore.formatAccountNumber('국민은행', '479002-01-037629')"),
+                         '479002-01-037629')
+
+    def test_v1417_jung_time_line_only_for_jung(self):
+        """12번 중도금에만 '당일 입금 가능하신 시간' 한 줄 — 입금계좌 바로 아래, 맺음말 위"""
+        prop = {'complex': '마포래미안푸르지오', 'dong': '105', 'ho': '901', 'trade': '매매', 'amount': '240000'}
+        self.pick_with('t10', {'prop': prop, 'kind': '잔금', 'account': '국민 479002-01-037629 박소미'})
+        self.pay_fill('gyeyak', 24000)
+        self.pay_fill('jung', 48000)
+        self.wait(200)
+        body = self.text()
+        self.assertNotIn(self.JUNG_LINE, body, '잔금 안내에는 넣지 않는다')
+        self.page.click('#fields [data-seg="kind"][data-value="중도금"]')
+        self.wait(250)
+        body = self.text()
+        self.assertIn('105동 901호 중도금 일정 및 입금 내역을 안내드립니다.', body)
+        self.assertIn(self.JUNG_LINE, body)
+        lines = body.split('\n')
+        where = [i for i, l in enumerate(lines) if l.startswith('- 입금계좌')]
+        self.assertTrue(where, '입금계좌 줄이 있어야 한다')
+        self.assertEqual(lines[where[0] + 1], '', '입금계좌 다음 한 줄 띄고')
+        self.assertEqual(lines[where[0] + 2], self.JUNG_LINE, '입금계좌 바로 아래에 온다')
+        self.assertIn('원활한 진행을 위해', lines[where[0] + 4], '맺음말 바로 위')
+        # 약정·계약 안내에는 이 줄이 없다
+        self.page.click('#fields [data-seg="kind"][data-value="계약"]')
+        self.wait(250)
+        self.assertNotIn(self.JUNG_LINE, self.text())
+
+    def test_v1417_contract_save_from_t8(self):
+        """11번에서 계약 저장 — 매물·금액·지급 일정·입금계좌가 한 건으로 저장된다"""
+        self.pick_with('t8', {
+            'prop': {'complex': '마포래미안푸르지오', 'dong': '105', 'ho': '901', 'trade': '매매', 'amount': '240000'},
+            'account': '국민 47900201037629 박소미'})
+        self.pay_fill('gyeyak', 24000)
+        self.pay_fill('jung', 48000)
+        day = self.dday_date(5)
+        self.js("(d) => SMSApp.openTemplate('t8', {gyeyakDate: {date: d, hour: 14, min: 0}})", day)
+        self.wait(250)
+        bar = self.page.inner_text('.contract-bar')
+        self.assertIn('계약 저장', bar)
+        self.assertIn('계약 불러오기', bar)
+        self.page.click('[data-contract-save]')
+        self.wait(300)
+
+        saved = self.ct_saved()
+        self.assertEqual(len(saved.get('list') or []), 1)
+        c = saved['list'][0]
+        self.assertEqual((c['complex'], c['dong'], c['ho'], c['trade']),
+                         ('마포래미안푸르지오', '105', '901', '매매'))
+        self.assertEqual(c['amount'], 240000)
+        self.assertEqual(c['account'], '국민 47900201037629 박소미')
+        self.assertEqual(c['pay']['gyeyak'][0]['amount'], 24000)
+        self.assertEqual(c['pay']['gyeyak'][0]['date'], {'date': day, 'hour': 14, 'min': 0})
+        self.assertEqual(self.page.inner_text('#contract-count').strip(), '1')
+
+        # 같은 단지·동·호·거래유형이면 새로 쌓지 않고 그 건을 고친다
+        self.pay_fill('jung', 50000)
+        self.page.click('[data-contract-save]')
+        self.wait(300)
+        saved = self.ct_saved()
+        self.assertEqual(len(saved['list']), 1, '같은 계약은 덮어쓴다')
+        self.assertEqual(saved['list'][0]['pay']['jung'][0]['amount'], 50000)
+        # 다른 동·호수는 따로 쌓인다
+        self.page.fill('#fields [data-prop="prop"][data-key="ho"]', '902')
+        self.wait(150)
+        self.page.click('[data-contract-save]')
+        self.wait(300)
+        self.assertEqual(len(self.ct_saved()['list']), 2)
+
+    def test_v1417_contract_load_into_t10(self):
+        """11번에서 저장한 계약을 12번에서 바로 불러온다 (반대도 같은 저장소)"""
+        self.seed_contracts(self.sample_contracts())
+        self.pick_with('t10', {'kind': '중도금'})
+        self.page.click('[data-contract-load]')
+        self.wait(350)
+        self.assertFalse(self.page.locator('#contracts-view').is_hidden(), '계약관리 목록이 열린다')
+        self.page.click('[data-ct-view="list"]')
+        self.wait(250)
+        titles = self.page.inner_text('#ct-scroll')
+        self.assertIn('105동 901호', titles)
+        self.assertIn('204동 101호', titles)
+        card = self.page.locator('.ct-card').filter(has_text='105동 901호')
+        card.locator('[data-ct-load]').click()
+        self.wait(400)
+        self.assertTrue(self.page.locator('#contracts-view').is_hidden(), '불러오면 계약관리가 닫힌다')
+        self.assertEqual(self.page.inner_text('#form-title').strip(), '계약 일정 안내')
+        self.assertEqual(self.page.input_value('#fields [data-prop="prop"][data-key="complex"]'), '마포래미안푸르지오')
+        self.assertEqual(self.page.input_value('#fields [data-prop="prop"][data-key="dong"]'), '105')
+        self.assertEqual(self.page.input_value('#fields [data-prop="prop"][data-key="ho"]'), '901')
+        self.assertEqual(self.page.input_value('#fields [data-money="amount"]'), '240,000')
+        body = self.text()
+        self.assertIn('마포래미안푸르지오 105동 901호 중도금 일정 및 입금 내역을 안내드립니다.', body)
+        self.assertIn('- 계약금 : 240,000,000원', body)
+        self.assertIn('- 중도금 : 480,000,000원', body)
+        self.assertIn('- 입금계좌 : 국민은행 479002-01-037629 박소미', body)
+        self.assertIn(self.JUNG_LINE, body)
+
+    def test_v1417_schedule_write_letter(self):
+        """계약관리 일정에서 '안내 문자 쓰기' — 12번에 그 단계·일시가 채워진다"""
+        self.seed_contracts(self.sample_contracts())
+        self.page.click('#btn-contracts')
+        self.wait(350)
+        row = self.page.locator('.ct-row').filter(has_text='중도금').first
+        self.assertIn('D-17', row.inner_text())
+        row.locator('[data-ct-write]').click()
+        self.wait(400)
+        self.assertEqual(self.page.inner_text('#form-title').strip(), '계약 일정 안내')
+        active = self.js("() => { const b = document.querySelector('#fields [data-seg=\"kind\"].seg-btn.is-active'); return b ? b.textContent.trim() : null; }")
+        self.assertEqual(active, '중도금')
+        body = self.text()
+        self.assertIn('마포래미안푸르지오 105동 901호 중도금 일정 및 입금 내역을 안내드립니다.', body)
+        self.assertIn(self.JUNG_LINE, body)
+        self.assertIn('- 일시 :', body)
+        # 전세 계약의 계약금 일정은 '계약' 갈래로 열린다
+        self.page.click('#btn-contracts')
+        self.wait(300)
+        self.page.click('[data-ct-view="list"]')
+        self.wait(250)
+        card = self.page.locator('.ct-card').filter(has_text='204동 101호')
+        card.locator('[data-ct-write]').click()
+        self.wait(400)
+        active = self.js("() => { const b = document.querySelector('#fields [data-seg=\"kind\"].seg-btn.is-active'); return b ? b.textContent.trim() : null; }")
+        self.assertEqual(active, '계약')
+        self.assertIn('204동 101호', self.text())
+
+    def test_v1417_contract_manage_views(self):
+        """계약관리 — 일정 타임라인 · 계약 목록 카드에 요약이 나온다"""
+        self.seed_contracts(self.sample_contracts())
+        self.assertEqual(self.page.inner_text('#contract-count').strip(), '2')
+        self.assertIn('D-day · 계약금', self.page.inner_text('#btn-contracts'), '가장 가까운 일정이 버튼에 보인다')
+        self.page.click('#btn-contracts')
+        self.wait(350)
+        scroll = self.page.inner_text('#ct-scroll')
+        self.assertIn('다가오는 일정', scroll)
+        self.assertIn('105동 901호 · 매매 24억', scroll)
+        self.assertIn('204동 101호 · 전세 9억', scroll)
+        self.assertIn('D-3', scroll)
+        self.assertIn('D-day', scroll)
+        self.assertIn('D-17', scroll)
+        self.assertIn('중도금 · 4억 8천만', scroll)
+        # 날짜순 — D-day(전세 계약금)가 D-3(매매 계약금)보다 위
+        first_row = self.page.locator('#ct-scroll .ct-row').first.inner_text()
+        self.assertIn('204동 101호', first_row, 'D-day 일정이 맨 위')
+        self.assertIn('D-day', first_row)
+
+        self.page.click('[data-ct-view="list"]')
+        self.wait(300)
+        cards = self.page.query_selector_all('.ct-card')
+        self.assertEqual(len(cards), 2)
+        first = self.page.locator('.ct-card').nth(0).inner_text()
+        self.assertIn('204동 101호', first, '가장 가까운 일정의 계약이 먼저')
+        self.assertIn('계약금 9천만', first)
+        self.assertIn('잔금 8억 1천만', first)
+        self.assertIn('우리은행 1002-762-106047 황호선', first)
+        self.assertIn('불러오기', first)
+        self.assertIn('문자 쓰기', first)
+        self.assertIn('수정', first)
+        self.assertIn('삭제', first)
+        second = self.page.locator('.ct-card').nth(1).inner_text()
+        self.assertIn('계약금 2억 4천만', second)
+        self.assertIn('중도금 4억 8천만', second)
+        self.assertIn('잔금 16억 8천만', second, '잔금은 적지 않았어도 매매가에서 계산해 보여 준다')
+        self.assertIn('매수인 박소미', second)
+
+    def test_v1417_contract_done_edit_delete(self):
+        """계약관리 — 완료 체크 · 계약 수정 · 삭제(되돌리기)"""
+        self.seed_contracts(self.sample_contracts())
+        self.page.click('#btn-contracts')
+        self.wait(350)
+        row = self.page.locator('.ct-row').filter(has_text='중도금').first
+        row.locator('[data-ct-done]').click()
+        self.wait(300)
+        saved = self.ct_saved()
+        c1 = [c for c in saved['list'] if c['id'] == 'c1'][0]
+        self.assertTrue(c1['done'].get('jung:0'), '완료 체크가 저장된다')
+        self.assertIn('완료한 일정', self.page.inner_text('#ct-scroll'))
+        # 다시 누르면 해제
+        done_row = self.page.locator('.ct-row.is-done').filter(has_text='중도금').first
+        done_row.locator('[data-ct-done]').click()
+        self.wait(300)
+        self.assertFalse([c for c in self.ct_saved()['list'] if c['id'] == 'c1'][0]['done'].get('jung:0'))
+
+        # 수정 — 메모·금액을 고친다
+        self.page.click('[data-ct-view="list"]')
+        self.wait(250)
+        card = self.page.locator('.ct-card').filter(has_text='105동 901호')
+        card.locator('[data-ct-edit]').click()
+        self.wait(300)
+        self.assertTrue(self.page.locator('#contract-edit').is_visible())
+        self.assertEqual(self.page.input_value('#ce-ho'), '901')
+        self.page.fill('#ce-memo', '잔금 은행 방문')
+        self.page.fill('#ce-price', '245000')
+        self.page.click('#btn-contract-edit-save')
+        self.wait(350)
+        c1 = [c for c in self.ct_saved()['list'] if c['id'] == 'c1'][0]
+        self.assertEqual(c1['memo'], '잔금 은행 방문')
+        self.assertEqual(c1['amount'], 245000)
+        card_text = self.page.locator('.ct-card').filter(has_text='105동 901호').inner_text()
+        self.assertIn('24억 5천만', card_text, '고친 금액이 카드에 바로 반영된다')
+
+        # 삭제 → 되돌리기
+        card = self.page.locator('.ct-card').filter(has_text='105동 901호')
+        card.locator('[data-ct-del]').click()
+        self.wait(300)
+        self.assertEqual(len(self.ct_saved()['list']), 1)
+        self.page.click('#snackbar-undo')
+        self.wait(300)
+        self.assertEqual(len(self.ct_saved()['list']), 2)
+
+    def test_v1417_contract_entry_layout(self):
+        """상단 계약관리 버튼이 폰 1줄 균형을 깨지 않는다 (탭 아래 한 줄 · 가로 넘침 없음)"""
+        self.seed_contracts(self.sample_contracts())
+        for w, h in ((390, 844), (1200, 880)):
+            with self.subTest(w=w):
+                ctx = self.browser.new_context(viewport={'width': w, 'height': h},
+                                               is_mobile=w < 900, has_touch=w < 900)
+                page = ctx.new_page()
+                errors = []
+                page.on('pageerror', lambda e: errors.append(str(e)))
+                page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+                page.add_init_script("localStorage.setItem('sms_helper_saved_contracts_v1', JSON.stringify(%s));" % json.dumps(self.sample_contracts()))
+                page.goto(BASE, wait_until='networkidle')
+                page.wait_for_timeout(300)
+                try:
+                    self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), w, '가로 넘침 없음')
+                    box = page.locator('#btn-contracts').bounding_box()
+                    tabs = page.locator('.stage-tabs').bounding_box()
+                    self.assertIsNotNone(box)
+                    if w < 900:
+                        self.assertGreaterEqual(box['y'], tabs['y'] + tabs['height'] - 2, '폰은 탭 아래 한 줄')
+                        self.assertIn('계약관리', page.locator('#btn-contracts').inner_text())
+                        self.assertGreater(box['width'], w * 0.8, '폰에서는 한 줄을 다 쓴다')
+                    page.click('#btn-contracts')
+                    page.wait_for_timeout(300)
+                    self.assertGreaterEqual(page.locator('.ct-scroll').bounding_box()['height'], 200)
+                    self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), w)
+                    page.click('[data-ct-view="list"]')
+                    page.wait_for_timeout(250)
+                    self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), w)
+                    self.assertEqual(errors, [])
+                finally:
+                    ctx.close()
+
     # ============================================================== 버전 · 배포 파일
 
-    def test_24_version_bumped_to_1_4_10(self):
+    def test_24_version_bumped_to_1_4_17(self):
         # 서비스 워커 · 화면 캐시 주소 · 안드로이드 빌드 번호가 모두 같은 버전을 가리킨다
         with open(os.path.join(ROOT, 'sw.js'), encoding='utf-8') as f:
             sw = f.read()
         m = re.search(r"var VERSION = '(v\d+\.\d+\.\d+)';", sw)
         self.assertIsNotNone(m, 'sw.js에 VERSION이 있다')
         ver = m.group(1)
-        self.assertEqual(ver, 'v1.4.16')
+        self.assertEqual(ver, 'v1.4.17')
         self.assertIn("'js/sync.js'", sw)
         # 새 파일(동호수 타입표)도 오프라인 캐시에 들어간다
         self.assertIn("'js/maraepu-types.js'", sw)
+        # 계약관리(저장한 계약)도 오프라인 캐시에 들어간다
+        self.assertIn("'js/contracts.js'", sw)
         # 아이콘도 오프라인 캐시에 들어간다
         for icon in ('icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
                      'icons/icon-maskable-512.png', 'icons/favicon.ico'):
             self.assertIn(f"'{icon}'", sw)
         with open(os.path.join(ROOT, 'index.html'), encoding='utf-8') as f:
             html = f.read()
-        for f_ in ('icons', 'maraepu-types', 'core', 'templates', 'sync', 'app'):
-            self.assertIn(f'js/{f_}.js?v=1.4.16', html)
-        self.assertIn('styles.css?v=1.4.16', html)
+        for f_ in ('icons', 'maraepu-types', 'core', 'templates', 'contracts', 'sync', 'app'):
+            self.assertIn(f'js/{f_}.js?v=1.4.17', html)
+        self.assertIn('styles.css?v=1.4.17', html)
         gradle = open(os.path.join(ROOT, 'android/app/build.gradle'), encoding='utf-8').read()
-        self.assertIn('versionCode 31', gradle)
-        self.assertIn("versionName '1.4.16'", gradle)
+        self.assertIn('versionCode 32', gradle)
+        self.assertIn("versionName '1.4.17'", gradle)
 
     def test_v1413_home_icons_white_background(self):
         """홈 화면·앱 아이콘은 흰 배경에 말풍선 56~60% — 삼성 스쿼클·원형 마스크에 잘리지 않게."""
@@ -5254,7 +5586,7 @@ class AppTest(unittest.TestCase):
             html = f.read()
         # iOS 는 180(흰 배경)만 고른다 — 192(투명)를 같이 두면 그쪽을 골라 까맣게 나온다
         apple = re.findall(r'<link rel="apple-touch-icon"[^>]*href="([^"]+)"', html)
-        self.assertEqual(apple, ['icons/icon-180.png?v=1.4.16'])
+        self.assertEqual(apple, ['icons/icon-180.png?v=1.4.17'])
 
         def art_frac(path):
             im = Image.open(os.path.join(ROOT, path)).convert('RGBA')
@@ -7258,6 +7590,7 @@ class AppTest(unittest.TestCase):
         self.pick('t10')
         self.page.click('#fields [data-date="when"]')
         self.wait(200)
+        self.assertTrue(self.cal_goto(2026, 11), '달력을 2026년 11월로 맞춘다')
         self.page.click('#calpop [data-cal-day="20"]')
         self.wait(200)
         self.page.click('#calpop [data-cal-close]')
@@ -7267,8 +7600,7 @@ class AppTest(unittest.TestCase):
         self.wait(200)
         self.page.click('#fields [data-date="when"]')
         self.wait(200)
-        self.page.click('#calpop [data-cal-nav="1"]')
-        self.wait(150)
+        self.assertTrue(self.cal_goto(2026, 12), '달력을 2026년 12월로 맞춘다')
         self.page.click('#calpop [data-cal-day="5"]')
         self.wait(300)
         body = self.text()
@@ -7285,6 +7617,7 @@ class AppTest(unittest.TestCase):
         self.pick('t10')
         self.page.click('#fields [data-date="when"]')
         self.wait(200)
+        self.assertTrue(self.cal_goto(2026, 11), '달력을 2026년 11월로 맞춘다')
         self.page.click('#calpop [data-cal-day="20"]')
         self.wait(200)
         self.page.click('#calpop [data-cal-close]')
@@ -7294,8 +7627,7 @@ class AppTest(unittest.TestCase):
         self.wait(200)
         self.page.click('#fields [data-date="when"]')
         self.wait(200)
-        self.page.click('#calpop [data-cal-nav="1"]')
-        self.wait(150)
+        self.assertTrue(self.cal_goto(2026, 12), '달력을 2026년 12월로 맞춘다')
         self.page.click('#calpop [data-cal-day="5"]')
         self.wait(300)
         body = self.text()

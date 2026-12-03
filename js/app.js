@@ -5,6 +5,7 @@
   var C = window.SMSCore;
   var T = window.SMSTemplates;
   var SYNC = window.SMSSync;
+  var CT = window.SMSContracts;
   // 화면에 보이는 문구 — 기본 20종 + 영구 수정한 문구 + 내가 만든 문구 (rebuildTemplates 가 채운다)
   var TEMPLATES = [];
   var STAGES = T.STAGES;
@@ -621,6 +622,9 @@
 
     var resetBtn = $('#btn-reset');
     if (resetBtn) resetBtn.hidden = !!(t.custom || t.edited);
+
+    // 11번·12번은 계약 한 건을 저장해 두고 다시 불러와 쓴다 (계약관리와 같은 저장소)
+    if ((t.id === 't8' || t.id === 't10') && !t.edited && !t.custom) box.appendChild(contractBar());
 
     t.fields.forEach(function (f) {
       if (f.showIf && !f.showIf(data)) return;
@@ -2314,6 +2318,453 @@
     if (activeRow && activeRow.scrollIntoView) {
       try { activeRow.scrollIntoView({ block: 'nearest' }); } catch (e) { /* 구형 브라우저는 그냥 둔다 */ }
     }
+    updateContractCounts();
+    if (isContractsOpen()) renderContracts();
+  }
+
+  /* ---------------- 계약관리 (저장한 계약 목록 + 다가오는 지급 일정) ----------------
+     11번·12번에서 「계약 저장」을 누르면 그 계약이 여기에 쌓인다.
+     계약관리에서 한 줄을 누르면 12번으로 넘어가 그 단계·일시가 채워진 안내 문자를 바로 쓴다. */
+  var ctView = 'schedule';       // 'schedule' 다가오는 일정 · 'list' 계약 목록
+  var ctEditId = null;           // 계약 수정 중인 계약
+  var ctLoadTid = 't8';          // 카드의 「불러오기」가 채울 화면 (11번에서 열었으면 11번, 12번에서 열었으면 12번)
+
+  function contractsList() { return CT.load(); }
+
+  // 상단 진입 버튼 · 11·12번 막대의 개수 — 저장할 때마다 다시 맞춘다
+  function updateContractCounts() {
+    var list = contractsList();
+    var count = $('#contract-count');
+    if (count) {
+      count.textContent = String(list.length);
+      count.hidden = !list.length;
+    }
+    var nextEl = $('#contract-next');
+    if (nextEl) {
+      var soon = soonestOf(list);
+      nextEl.textContent = soon ? CT.dday(soon.date) + ' · ' + soon.shortLabel : '';
+    }
+    $$('.contract-bar .cb-count').forEach(function (b) {
+      b.textContent = list.length ? String(list.length) : '';
+      b.hidden = !list.length;
+    });
+    var entry = $('#btn-contracts');
+    if (entry) entry.classList.toggle('is-on', isContractsOpen());
+  }
+
+  // 저장된 계약 중 가장 가까운(오늘 이후) 일정 한 개
+  function soonestOf(list) {
+    var best = null;
+    (list || []).forEach(function (c) {
+      var e = CT.nextOf(c);
+      if (!e) return;
+      if (!best || String(e.date.date) < String(best.date.date)) best = e;
+    });
+    return best;
+  }
+
+  function contractBar() {
+    var bar = el('div', 'contract-bar');
+    var save = el('button', 'ghost ct-btn is-sub', '계약 저장');
+    save.type = 'button';
+    save.dataset.contractSave = '1';
+    save.title = '지금 입력한 매물·지급 일정·입금계좌를 계약관리에 저장합니다';
+    var load = el('button', 'ghost ct-btn is-sub');
+    load.type = 'button';
+    load.dataset.contractLoad = '1';
+    load.appendChild(document.createTextNode('계약 불러오기'));
+    var badge = el('span', 'cb-count');
+    badge.hidden = true;
+    load.appendChild(badge);
+    bar.appendChild(save);
+    bar.appendChild(load);
+    return bar;
+  }
+
+  function isContractsOpen() {
+    var v = $('#contracts-view');
+    return !!(v && !v.hidden);
+  }
+
+  function openContracts(view) {
+    ctView = view === 'list' ? 'list' : 'schedule';
+    var box = $('#contracts-view');
+    if (!box) return;
+    renderContracts();
+    box.hidden = false;
+    box.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('ct-open');
+    updateContractCounts();
+    var sc = $('#ct-scroll');
+    if (sc) sc.scrollTop = 0;
+  }
+
+  function closeContracts() {
+    var box = $('#contracts-view');
+    if (!box) return;
+    box.hidden = true;
+    box.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('ct-open');
+    updateContractCounts();
+  }
+
+  function setContractsView(view) {
+    ctView = view === 'list' ? 'list' : 'schedule';
+    renderContracts();
+  }
+
+  function renderContracts() {
+    var box = $('#ct-scroll');
+    if (!box) return;
+    $$('.ct-seg .seg-btn').forEach(function (b) {
+      var on = b.dataset.ctView === ctView;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    box.innerHTML = '';
+    var list = contractsList();
+    if (!list.length) {
+      box.appendChild(ctEmpty());
+      return;
+    }
+    if (ctView === 'list') renderCtList(box, list);
+    else renderCtSchedule(box, list);
+  }
+
+  function ctEmpty() {
+    var box = el('div', 'ct-empty');
+    box.appendChild(el('div', 'ct-empty-title', '저장한 계약이 없어요'));
+    box.appendChild(el('div', 'ct-empty-body',
+      '11번 계약 조건 안내나 12번 계약 일정 안내에서 내용을 입력하고 「계약 저장」을 누르면 여기에 쌓입니다. 지급 일정이 자동으로 모여 D-day로 보입니다.'));
+    var go = el('button', 'ghost ct-btn is-sub', '11번 계약 조건 안내로 가기');
+    go.type = 'button';
+    go.dataset.ctGoto = 't8';
+    box.appendChild(go);
+    return box;
+  }
+
+  function ctSection(title, entries, opts) {
+    opts = opts || {};
+    var wrap = el('div', 'ct-sec');
+    var head = el('div', 'ct-sec-head');
+    head.appendChild(el('span', 'ct-sec-title', title));
+    head.appendChild(el('span', 'ct-sec-n', String(entries.length) + '건'));
+    wrap.appendChild(head);
+    entries.forEach(function (e) { wrap.appendChild(ctRow(e, opts)); });
+    return wrap;
+  }
+
+  function amtShort(man) {
+    if (man == null || man === '') return '';
+    return C.koreanAmount(Number(man) * 10000, { omitWon: true });
+  }
+
+  function ctRow(e, opts) {
+    var row = el('div', 'ct-row' + (opts.dim ? ' is-done' : '') + (opts.past ? ' is-past' : ''));
+    var when = el('div', 'ct-when');
+    when.appendChild(el('span', 'ct-dday', CT.dday(e.date)));
+    row.appendChild(when);
+    var main = el('div', 'ct-main');
+    main.appendChild(el('div', 'ct-title', CT.titleOf(e.contract)));
+    var sub = C.formatShortDateTime(e.date) + ' · ' + e.label +
+      (e.amount != null && e.amount !== '' ? ' · ' + amtShort(e.amount) : '');
+    main.appendChild(el('div', 'ct-sub', sub));
+    row.appendChild(main);
+    var acts = el('div', 'ct-acts');
+    if (!opts.dim) {
+      var write = el('button', 'ct-write', '안내 문자 쓰기');
+      write.type = 'button';
+      write.dataset.ctWrite = e.id;
+      write.dataset.ctKey = e.key;
+      write.dataset.ctIdx = String(e.idx);
+      acts.appendChild(write);
+    }
+    var done = el('button', 'ct-done' + (e.done ? ' is-on' : ''), e.done ? '✓ 완료' : '완료');
+    done.type = 'button';
+    done.dataset.ctDone = e.id;
+    done.dataset.ctKey = e.key;
+    done.dataset.ctIdx = String(e.idx);
+    done.setAttribute('aria-pressed', e.done ? 'true' : 'false');
+    done.title = e.done ? '완료 표시를 해제합니다' : '이 일정을 완료로 표시합니다';
+    acts.appendChild(done);
+    row.appendChild(acts);
+    return row;
+  }
+
+  function renderCtSchedule(box, list) {
+    var order = { yakjeong: 0, jeong: 1, gyeyak: 2, jung: 3, jan: 4 };
+    var upcoming = [], past = [], done = [];
+    list.forEach(function (c) {
+      CT.scheduleOf(c).forEach(function (e) {
+        e.contract = c;
+        var diff = CT.dayDiff(e.date);
+        if (e.done) { done.push(e); return; }
+        if (diff != null && diff < 0) past.push(e);
+        else upcoming.push(e);
+      });
+    });
+    function byDateAsc(a, b) {
+      var d1 = String(a.date.date), d2 = String(b.date.date);
+      if (d1 !== d2) return d1 < d2 ? -1 : 1;
+      return (order[a.key] || 0) - (order[b.key] || 0) || a.idx - b.idx;
+    }
+    function byDateDesc(a, b) {
+      var d1 = String(a.date.date), d2 = String(b.date.date);
+      if (d1 !== d2) return d1 < d2 ? 1 : -1;
+      return (order[b.key] || 0) - (order[a.key] || 0);
+    }
+    upcoming.sort(byDateAsc);
+    past.sort(byDateDesc);
+    done.sort(byDateDesc);
+
+    if (!upcoming.length && !past.length && !done.length) {
+      var none = el('div', 'ct-empty');
+      none.appendChild(el('div', 'ct-empty-title', '아직 지급 일정이 없어요'));
+      none.appendChild(el('div', 'ct-empty-body', '저장한 계약에 약정·계약·중도금·잔금 날짜를 넣으면 날짜순으로 여기에 모입니다.'));
+      box.appendChild(none);
+      return;
+    }
+    if (upcoming.length) box.appendChild(ctSection('다가오는 일정', upcoming));
+    else box.appendChild(el('div', 'ct-note', '다가오는 일정이 없어요. 12번에서 다음 일정 날짜를 저장해 주세요.'));
+    if (past.length) box.appendChild(ctSection('날짜가 지난 일정', past, { past: true }));
+    if (done.length) box.appendChild(ctSection('완료한 일정', done.slice(0, 10), { dim: true }));
+  }
+
+  function renderCtList(box, list) {
+    var sorted = list.slice().sort(function (a, b) {
+      var an = CT.nextOf(a), bn = CT.nextOf(b);
+      var ad = an ? String(an.date.date) : '9999-99-99';
+      var bd = bn ? String(bn.date.date) : '9999-99-99';
+      if (ad !== bd) return ad < bd ? -1 : 1;
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
+    sorted.forEach(function (c) { box.appendChild(ctCard(c)); });
+  }
+
+  function ctCard(c) {
+    var card = el('div', 'ct-card');
+    card.dataset.ctCard = c.id;
+    var top = el('div', 'ct-card-top');
+    top.appendChild(el('div', 'ct-card-title', CT.unitLabel(c)));
+    top.appendChild(el('span', 'ct-chip', c.trade));
+    var price = CT.priceLabel(c);
+    if (price) top.appendChild(el('span', 'ct-price', price));
+    var next = CT.nextOf(c);
+    if (next) {
+      var chip = el('span', 'ct-card-dday', CT.dday(next.date) + ' · ' + next.shortLabel);
+      chip.dataset.ctNext = '1';
+      top.appendChild(chip);
+    }
+    card.appendChild(top);
+
+    var sum = CT.summaryOf(c).map(function (s) { return s.label + ' ' + amtShort(s.man); });
+    if (sum.length) card.appendChild(el('div', 'ct-card-line', sum.join(' · ')));
+    var acct = C.accountParse(c.account || '');
+    if (acct) card.appendChild(el('div', 'ct-card-meta', acct));
+    if (c.memo) card.appendChild(el('div', 'ct-card-meta', c.memo));
+
+    var acts = el('div', 'ct-card-acts');
+    var load = el('button', 'ct-btn is-line', '불러오기');
+    load.type = 'button';
+    load.dataset.ctLoad = c.id;
+    acts.appendChild(load);
+    var write = el('button', 'ct-btn is-line', '문자 쓰기');
+    write.type = 'button';
+    write.dataset.ctWrite = c.id;
+    write.dataset.ctKey = next ? next.key : '';
+    write.dataset.ctIdx = next ? String(next.idx) : '0';
+    if (!next) write.disabled = true;
+    acts.appendChild(write);
+    var edit = el('button', 'ct-btn is-line', '수정');
+    edit.type = 'button';
+    edit.dataset.ctEdit = c.id;
+    acts.appendChild(edit);
+    var del = el('button', 'ct-btn is-line is-danger', '삭제');
+    del.type = 'button';
+    del.dataset.ctDel = c.id;
+    acts.appendChild(del);
+    card.appendChild(acts);
+    return card;
+  }
+
+  /* ---------- 계약 저장 · 불러오기 · 문자 쓰기 ---------- */
+  function saveCurrentContract() {
+    var t = tplById(store.current);
+    if (!t || (t.id !== 't8' && t.id !== 't10')) return;
+    var c = CT.fromTemplate(t.id, dataOf(t));
+    if (!CT.hasContent(c)) {
+      toast('단지·동·호나 금액을 먼저 입력해 주세요');
+      return;
+    }
+    var res = CT.upsert(contractsList(), c);
+    CT.saveAll(res.list);
+    updateContractCounts();
+    if (isContractsOpen()) renderContracts();
+    toast((res.created ? '계약관리에 저장했어요 · ' : '계약 내용을 업데이트했어요 · ') + CT.titleOf(res.item));
+  }
+
+  function validKind(tid, trade, want) {
+    var list = CT.kindsFor(tid, trade);
+    return list.indexOf(want) !== -1 ? want : list[0];
+  }
+
+  // 저장된 계약을 11번·12번 화면에 채운다 — 미리보기는 그 입력값으로 새로 만든다
+  function loadContractInto(tid, c, opts) {
+    opts = opts || {};
+    var t = tplById(tid);
+    if (!t || !c) return;
+    var d = dataOf(t);
+    CT.applyToData(d, tid, c);
+    d.kind = validKind(tid, c.trade, opts.kind || d.kind);
+    if (opts.when) {
+      d.when = { date: opts.when.date, hour: opts.when.hour == null ? null : opts.when.hour, min: opts.when.min || 0 };
+    }
+    // 직접 고쳐 둔 본문이 남아 있으면 새 계약이 반영되지 않는다 — 입력값 기준으로 다시 만든다
+    delete store.texts[tid];
+    delete editDirty[tid];
+    store.current = tid;
+    saveNow();
+    closeContracts();
+    renderAll();
+    toast('계약을 불러왔어요 · ' + CT.titleOf(c));
+  }
+
+  // 12번 계약 일정 안내로 넘어가며 그 단계·일시를 채운다
+  function writeScheduleLetter(cid, key, idx) {
+    var c = CT.findById(contractsList(), cid);
+    if (!c) return;
+    var part = (c.pay[key] || [])[Number(idx) || 0];
+    var kind = CT.kindFor('t10', c.trade, key);
+    loadContractInto('t10', c, { kind: kind, when: part && part.date ? part.date : null });
+  }
+
+  function toggleScheduleDone(cid, key, idx) {
+    var list = contractsList();
+    var c = CT.findById(list, cid);
+    if (!c) return;
+    var k = key + ':' + Number(idx || 0);
+    if (c.done[k]) delete c.done[k];
+    else c.done[k] = true;
+    CT.saveAll(list);
+    renderContracts();
+    updateContractCounts();
+  }
+
+  function deleteContract(cid) {
+    var before = contractsList();
+    var c = CT.findById(before, cid);
+    if (!c) return;
+    CT.saveAll(CT.removeById(before, cid));
+    renderContracts();
+    updateContractCounts();
+    showSnack('「' + CT.titleOf(c) + '」 계약을 삭제했어요', function () {
+      CT.saveAll(before);
+      renderContracts();
+      updateContractCounts();
+    });
+  }
+
+  // 계약 수정 — 매물·금액·입금계좌·메모. 지급 일정은 11·12번에서 고쳐 다시 저장한다
+  function openContractEdit(cid) {
+    var c = CT.findById(contractsList(), cid);
+    if (!c) return;
+    ctEditId = cid;
+    $('#ce-complex').value = c.complex || '';
+    $('#ce-dong').value = c.dong || '';
+    $('#ce-ho').value = c.ho || '';
+    $('#ce-memo').value = c.memo || '';
+    $('#ce-account').value = c.account || '';
+    var trade = c.trade;
+    $$('#ce-trade .seg-btn').forEach(function (b) {
+      b.classList.toggle('is-active', b.dataset.ceTrade === trade);
+    });
+    var price = trade === '월세' ? c.deposit : c.amount;
+    $('#ce-price').value = (price === '' || price == null) ? '' : C.group(Number(price));
+    $('#ce-rent').value = (c.rent === '' || c.rent == null) ? '' : C.group(Number(c.rent));
+    syncContractEditTrade();
+    var m = $('#contract-edit');
+    m.classList.add('is-open');
+    m.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeContractEdit() {
+    var m = $('#contract-edit');
+    if (!m) return;
+    m.classList.remove('is-open');
+    m.setAttribute('aria-hidden', 'true');
+    ctEditId = null;
+  }
+
+  // 거래 유형에 따라 금액 칸 이름·월차임 칸이 바뀐다
+  function syncContractEditTrade() {
+    var on = $$('#ce-trade .seg-btn').filter(function (b) { return b.classList.contains('is-active'); })[0];
+    var trade = on ? on.dataset.ceTrade : '매매';
+    $('#ce-price-label').textContent = trade === '매매' ? '매매가 (만원)'
+      : (trade === '전세' ? '보증금 (만원)' : '보증금 (만원)');
+    $('#ce-rent-row').hidden = trade !== '월세';
+  }
+
+  function saveContractEdit() {
+    if (!ctEditId) return;
+    var list = contractsList();
+    var c = CT.findById(list, ctEditId);
+    if (!c) { closeContractEdit(); return; }
+    var on = $$('#ce-trade .seg-btn').filter(function (b) { return b.classList.contains('is-active'); })[0];
+    var trade = on ? on.dataset.ceTrade : '매매';
+    var price = CT.normalize({ amount: $('#ce-price').value }).amount;
+    c.complex = $('#ce-complex').value.trim();
+    c.dong = $('#ce-dong').value.trim();
+    c.ho = $('#ce-ho').value.trim();
+    c.trade = trade;
+    if (trade === '월세') {
+      c.deposit = price;
+      c.rent = CT.normalize({ amount: $('#ce-rent').value }).amount;
+      c.amount = '';
+    } else {
+      c.amount = price;
+      c.deposit = '';
+      c.rent = '';
+    }
+    c.account = $('#ce-account').value.trim();
+    c.memo = $('#ce-memo').value.trim();
+    c.updatedAt = Date.now();
+    CT.saveAll(list);
+    closeContractEdit();
+    renderContracts();
+    updateContractCounts();
+    toast('계약 내용을 고쳤어요 · ' + CT.titleOf(c));
+  }
+
+  // 계약관리 화면의 누름
+  function onContractsClick(e) {
+    var seg = e.target.closest('[data-ct-view]');
+    if (seg) { setContractsView(seg.dataset.ctView); return; }
+    var goto = e.target.closest('[data-ct-goto]');
+    if (goto) {
+      closeContracts();
+      store.current = goto.dataset.ctGoto;
+      save();
+      renderAll();
+      return;
+    }
+    var done = e.target.closest('[data-ct-done]');
+    if (done) { toggleScheduleDone(done.dataset.ctDone, done.dataset.ctKey, done.dataset.ctIdx); return; }
+    var write = e.target.closest('[data-ct-write]');
+    if (write) {
+      if (!write.dataset.ctKey) { toast('먼저 지급 일정 날짜를 넣어 주세요'); return; }
+      writeScheduleLetter(write.dataset.ctWrite, write.dataset.ctKey, write.dataset.ctIdx);
+      return;
+    }
+    var load = e.target.closest('[data-ct-load]');
+    if (load) {
+      var c = CT.findById(contractsList(), load.dataset.ctLoad);
+      if (c) loadContractInto(ctLoadTid, c, { kind: c.kind });
+      return;
+    }
+    var edit = e.target.closest('[data-ct-edit]');
+    if (edit) { openContractEdit(edit.dataset.ctEdit); return; }
+    var del = e.target.closest('[data-ct-del]');
+    if (del) { deleteContract(del.dataset.ctDel); return; }
   }
 
   /* ---------------- 달력 ---------------- */
@@ -3237,6 +3688,15 @@
 
     // 폼: 클릭
     $('#fields').addEventListener('click', function (e) {
+      // 계약 저장 · 계약관리에서 불러오기 (11번·12번 맨 위)
+      var cSave = e.target.closest('[data-contract-save]');
+      if (cSave) { saveCurrentContract(); return; }
+      var cLoad = e.target.closest('[data-contract-load]');
+      if (cLoad) {
+        ctLoadTid = store.current === 't10' ? 't10' : 't8';
+        openContracts(contractsList().length ? 'list' : 'schedule');
+        return;
+      }
       // 협력업체 연락처
       var cfav = e.target.closest('[data-contact-fav]');
       if (cfav) { toggleFormContactFav(cfav.dataset.cat, cfav.dataset.contactFav); return; }
@@ -3650,6 +4110,45 @@
     // 모바일 시트
     $('#btn-sheet').addEventListener('click', openFullList);
     $('#sheet-close').addEventListener('click', closeSheet);
+
+    // 계약관리 — 상단 진입 버튼 · 뒤로 · 보기 전환 · 목록/일정 누름
+    var ctBtn = $('#btn-contracts');
+    if (ctBtn) ctBtn.addEventListener('click', function () { ctLoadTid = 't8'; openContracts('schedule'); });
+    var ctBack = $('#btn-contracts-back');
+    if (ctBack) ctBack.addEventListener('click', closeContracts);
+    var ctNew = $('#btn-contract-new');
+    if (ctNew) ctNew.addEventListener('click', function () {
+      closeContracts();
+      store.current = 't8';
+      save();
+      renderAll();
+      toast('11번에서 내용을 입력하고 「계약 저장」을 누르면 새 계약으로 등록됩니다');
+    });
+    var ctBox = $('#ct-scroll');
+    if (ctBox) ctBox.addEventListener('click', onContractsClick);
+    var ctSeg = $('.ct-seg');
+    if (ctSeg) ctSeg.addEventListener('click', onContractsClick);
+    var ceTrade = $('#ce-trade');
+    if (ceTrade) ceTrade.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ce-trade]');
+      if (!b) return;
+      $$('#ce-trade .seg-btn').forEach(function (x) { x.classList.toggle('is-active', x === b); });
+      syncContractEditTrade();
+    });
+    var ceClose = $('#btn-contract-edit-close');
+    if (ceClose) ceClose.addEventListener('click', closeContractEdit);
+    var ceCancel = $('#btn-contract-edit-cancel');
+    if (ceCancel) ceCancel.addEventListener('click', closeContractEdit);
+    var ceSave = $('#btn-contract-edit-save');
+    if (ceSave) ceSave.addEventListener('click', saveContractEdit);
+    var ceModal = $('#contract-edit');
+    if (ceModal) ceModal.addEventListener('click', function (e) { if (e.target === this) closeContractEdit(); });
+    $$('#ce-price, #ce-rent').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var man = C.parseMan(inp.value);
+        inp.value = man == null ? '' : C.group(man);
+      });
+    });
 
     // 협력업체 목록 보기 — 분야 전체 업체(추가·수정·즐겨찾기)
     var vlistOpen = $('#btn-vendor-list');
@@ -4426,6 +4925,16 @@
 
   window.SMSUI = { smsUrl: smsUrl, copyText: copyText };
   window.SMSApp = {
+    openContracts: openContracts,
+    closeContracts: closeContracts,
+    contracts: function () { return CT.load(); },
+    saveContract: saveCurrentContract,
+    loadContract: function (tid, cid, opts) {
+      var c = CT.findById(CT.load(), cid);
+      if (c) loadContractInto(tid || 't8', c, opts || {});
+      return !!c;
+    },
+    writeSchedule: writeScheduleLetter,
     openTemplate: function (tid, patch) {
       var t = tplById(tid);
       if (!t) return;

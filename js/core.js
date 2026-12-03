@@ -438,7 +438,7 @@
     '씨티': '한국씨티은행', '한국씨티': '한국씨티은행', '씨티은행': '한국씨티은행', 'citi': '한국씨티은행',
     '우체국': '우체국예금', '우체국예금': '우체국예금',
     '수협': '수협은행', '수협은행': '수협은행', '신협': '신협', '새마을': '새마을금고', '새마을금고': '새마을금고',
-    '대구': '대구은행', '대구은행': '대구은행', '부산': '부산은행', '부산은행': '부산은행',
+    '대구': '대구은행', '대구은행': '대구은행', 'im뱅크': '대구은행', 'im': '대구은행', '부산': '부산은행', '부산은행': '부산은행',
     '경남': '경남은행', '경남은행': '경남은행', '광주': '광주은행', '광주은행': '광주은행',
     '전북': '전북은행', '전북은행': '전북은행', '제주': '제주은행', '제주은행': '제주은행'
   };
@@ -451,6 +451,62 @@
     var stripped = key.replace(/(은행|뱅크)$/, '');
     if (BANK_ALIASES[stripped]) return BANK_ALIASES[stripped];
     return null;
+  }
+
+  /* 계좌번호 표준 하이픈 — 하이픈 없이 숫자만 적었을 때 은행·자릿수에 맞춰 끊어 준다.
+     (이미 하이픈이 있으면 사용자가 적은 모양을 그대로 둔다) */
+  var ACCT_PATTERNS = {
+    '국민은행': { 14: [6, 2, 6], 12: [4, 2, 6], 11: [3, 4, 4] },
+    '신한은행': { 12: [3, 3, 6], 11: [3, 2, 6], 13: [3, 2, 8], 14: [3, 3, 8] },
+    '우리은행': { 13: [4, 3, 6], 12: [4, 2, 6], 14: [4, 3, 7] },
+    '하나은행': { 14: [3, 6, 5], 12: [3, 6, 3], 11: [3, 6, 2] },
+    '농협은행': { 13: [3, 4, 4, 2], 14: [3, 4, 4, 3], 11: [3, 4, 4], 12: [3, 4, 5] },
+    'IBK기업은행': { 14: [3, 6, 2, 3], 11: [3, 6, 2], 12: [3, 6, 3] },
+    '카카오뱅크': { 13: [4, 2, 7] },
+    '토스뱅크': { 12: [4, 4, 4] },
+    '케이뱅크': { 12: [3, 3, 6] },
+    '새마을금고': { 13: [4, 4, 5] },
+    '우체국예금': { 14: [6, 2, 6] },
+    '신협': { 12: [3, 3, 6], 13: [3, 4, 6] },
+    '수협은행': { 12: [3, 3, 6], 11: [3, 2, 6] },
+    'SC제일은행': { 11: [3, 2, 6] },
+    '한국씨티은행': { 11: [3, 6, 2], 12: [3, 6, 3] },
+    '부산은행': { 13: [3, 4, 6], 12: [3, 2, 7] },
+    '대구은행': { 12: [3, 2, 7], 14: [3, 2, 6, 3] },
+    '경남은행': { 12: [3, 2, 7], 13: [3, 3, 7] },
+    '광주은행': { 12: [3, 2, 7], 13: [3, 3, 7] },
+    '전북은행': { 12: [3, 2, 7], 13: [3, 3, 7] },
+    '제주은행': { 12: [3, 2, 7], 13: [3, 3, 7] }
+  };
+
+  function acctPattern(bank, len) {
+    var row = ACCT_PATTERNS[bank];
+    if (!row) return null;
+    return row[len] || null;
+  }
+
+  // '12345678901234' + [6,2,6] -> '123456-78-901234' (자릿수가 맞지 않으면 그대로)
+  function acctHyphenate(dg, parts) {
+    if (!parts || !parts.length) return dg;
+    var sum = 0;
+    for (var i = 0; i < parts.length; i++) sum += parts[i];
+    if (sum !== dg.length) return dg;
+    var out = [], at = 0;
+    for (var j = 0; j < parts.length; j++) {
+      out.push(dg.slice(at, at + parts[j]));
+      at += parts[j];
+    }
+    return out.join('-');
+  }
+
+  // 은행·자릿수에 맞춰 계좌번호를 끊는다 — 이미 하이픈이 있거나 숫자가 아니면 손대지 않는다
+  function formatAccountNumber(bank, acct) {
+    var s = String(acct == null ? '' : acct).trim();
+    if (!s || s.indexOf('-') !== -1) return s;
+    var dg = digits(s);
+    if (!bank || !dg || dg !== s) return s;
+    var parts = acctPattern(bank, dg.length);
+    return parts ? acctHyphenate(dg, parts) : s;
   }
 
   // "국민 123456-01-234567 홍길동" / "홍길동 하나 12345678901234" -> "하나은행 12345678901234 홍길동"
@@ -472,6 +528,8 @@
       if (!holder && /^[가-힣]{2,5}$/.test(tok)) { holder = tok; continue; }
       rest.push(tok);
     }
+    // 숫자만 적힌 계좌는 은행별 표준 모양으로 끊어 준다 (국민 47900201037629 -> 479002-01-037629)
+    if (acct && bank) acct = formatAccountNumber(bank, acct);
     var out = [];
     if (bank) out.push(bank);
     if (acct) out.push(acct);
@@ -662,6 +720,7 @@
     isMaraepuComplex: isMaraepuComplex,
     maraepuUnit: maraepuUnit,
     accountParse: accountParse,
+    formatAccountNumber: formatAccountNumber,
     parseDateValue: parseDateValue,
     weekdayOf: weekdayOf,
     formatTime: formatTime,

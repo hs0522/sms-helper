@@ -1972,3 +1972,287 @@ select.inp:disabled { appearance: none; -webkit-appearance: none; background-ima
 }
 /* 물건지 — 주소 칸과 단지·동·호 칸 사이를 한 줄 간격만큼 띄운다 */
 .prop-address + .prop-item { margin-top: 8px; }
+
+/* ---------------- 계약관리 (저장한 계약 + 다가오는 지급 일정) ----------------
+   화이트 바탕 · 블랙 포인트 · 하단 주요 버튼만 초록 — 앱 전체 톤 그대로.
+   상단 진입 버튼은 카테고리 탭 오른쪽(폰은 탭 아래 한 줄)에 조용히 놓는다. */
+.contract-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  order: 3;
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #FFFFFF;
+  color: var(--label);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .14s, border-color .14s, color .14s;
+}
+.contract-entry:hover { background: var(--track); border-color: var(--line-strong); color: var(--ink); }
+.contract-entry.is-on { background: var(--sel); border-color: var(--sel); color: var(--sel-ink); }
+.contract-entry .ce-label { letter-spacing: 0; }
+.ce-count {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--tint);
+  color: var(--label);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.contract-entry.is-on .ce-count { background: rgba(255, 255, 255, .22); color: var(--sel-ink); }
+.ce-next { font-size: 10.5px; font-weight: 500; color: var(--muted); }
+.contract-entry.is-on .ce-next { color: rgba(255, 255, 255, .78); }
+.ce-go { font-size: 13px; line-height: 1; color: var(--muted); margin-left: 1px; }
+.contract-entry.is-on .ce-go { color: rgba(255, 255, 255, .78); }
+.top-actions { order: 4; }
+
+/* 11번·12번 맨 위 — 계약 저장 · 계약 불러오기 */
+.contract-bar { display: flex; gap: 6px; align-items: center; }
+.contract-bar .ct-btn { flex: 0 0 auto; }
+.contract-bar .ct-btn[data-contract-load] { flex: 1 1 auto; justify-content: center; }
+.cb-count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 5px;
+  margin-left: 5px;
+  border-radius: 8px;
+  background: var(--tint);
+  border: 1px solid var(--tint-line);
+  color: var(--label);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ct-btn {
+  border: 1px solid var(--line);
+  background: #FFFFFF;
+  color: var(--label);
+  border-radius: 9px;
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .14s, border-color .14s, color .14s;
+}
+.ct-btn:hover { background: var(--track); border-color: var(--line-strong); color: var(--ink); }
+.ct-btn.is-line { height: 27px; padding: 0 10px; font-size: 11.5px; }
+.ct-btn.is-danger { color: #B03A2E; border-color: #F0D3CE; }
+.ct-btn.is-danger:hover { background: #FDF5F3; border-color: #E7BDB5; color: #8E2A20; }
+.ct-btn:disabled { opacity: .45; cursor: default; background: #fff; }
+
+/* 계약관리 화면 — 문자 화면 위에 덮이는 한 장 */
+.contracts {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+.contracts[hidden] { display: none; }
+.ct-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 max(var(--lp), calc((100% - 980px) / 2 + var(--lp)));
+  height: 56px;
+  background: rgba(255, 255, 255, .94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.ct-head h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0; flex: 1 1 auto; }
+.ct-back { font-size: 17px; color: var(--label); flex: 0 0 auto; }
+.ct-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(980px, 100%);
+  margin: 0 auto;
+  padding: 12px var(--edge) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ct-seg { flex: 0 0 auto; }
+.ct-seg .seg-btn { padding: 8px 4px; font-size: 12.5px; }
+.ct-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 2px 28px;
+}
+.ct-scroll::-webkit-scrollbar { width: 6px; }
+.ct-scroll::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 6px; }
+.ct-sec { display: flex; flex-direction: column; gap: 6px; }
+.ct-sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 2px 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ct-sec-n { font-size: 10.5px; font-weight: 500; color: var(--muted2); font-variant-numeric: tabular-nums; }
+.ct-note { font-size: 12px; color: var(--muted2); padding: 6px 2px; }
+
+/* 일정 한 줄 */
+.ct-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 13px;
+}
+.ct-row.is-past { border-color: var(--line-soft); }
+.ct-row.is-done { opacity: .6; }
+.ct-when { flex: 0 0 auto; width: 56px; display: flex; flex-direction: column; gap: 1px; }
+.ct-dday { font-size: 12px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ct-row.is-past .ct-dday { color: var(--danger); }
+.ct-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ct-title { font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-sub { font-size: 11.5px; color: var(--label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-acts { flex: 0 0 auto; display: flex; align-items: center; gap: 5px; }
+.ct-write {
+  border: 1px solid var(--line-strong);
+  background: #FFFFFF;
+  color: var(--ink);
+  border-radius: 8px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ct-write:hover { background: var(--track); }
+.ct-done {
+  border: 1px solid var(--line);
+  background: #FFFFFF;
+  color: var(--muted);
+  border-radius: 8px;
+  height: 28px;
+  padding: 0 9px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ct-done:hover { border-color: var(--line-strong); color: var(--ink); }
+.ct-done.is-on { background: var(--sel); border-color: var(--sel); color: var(--sel-ink); }
+
+/* 계약 카드 */
+.ct-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ct-card-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ct-card-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+.ct-chip {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--label);
+  background: var(--tint);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.ct-price { font-size: 13px; font-weight: 600; color: var(--ink); }
+.ct-card-dday {
+  margin-left: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--tint);
+  border-radius: 7px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+.ct-card-line { font-size: 11.5px; color: var(--label); }
+.ct-card-meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-card-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+
+/* 빈 화면 */
+.ct-empty {
+  background: var(--card);
+  border: 1px dashed var(--line-strong);
+  border-radius: 16px;
+  padding: 22px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.ct-empty-title { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.ct-empty-body { font-size: 11.5px; color: var(--muted); line-height: 1.6; }
+.ct-empty .ct-btn { margin-top: 4px; }
+
+/* 계약 수정 팝업 */
+.modal-card.is-contract { width: min(460px, 100%); }
+.modal-card.is-contract .pair-row { display: flex; gap: 8px; }
+.modal-card.is-contract .pair-cell { flex: 1 1 0; min-width: 0; }
+.modal-card.is-contract .modal-body { gap: 4px; }
+.modal-foot.is-row { display: flex; gap: 8px; }
+.modal-foot.is-row .primary { flex: 1 1 auto; }
+.modal-foot.is-row .ghost { flex: 0 0 auto; }
+
+@media (max-width: 1180px) {
+  /* 폭이 좁아지면 요약(D-3 잔금)은 숨기고 개수만 — 탭이 밀리지 않게 */
+  .ce-next { display: none; }
+}
+@media (max-width: 900px) {
+  /* 폰 — 카테고리 탭 아래 한 줄로, 계약관리 · 개수 · 다음 일정 */
+  .top-actions { order: 2; }
+  .contract-entry {
+    order: 4;
+    flex: 1 0 100%;
+    height: 36px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    gap: 7px;
+  }
+  .contract-entry .ce-next { display: inline; margin-left: auto; font-size: 11.5px; }
+  .contract-entry .ce-go { font-size: 15px; }
+  .ct-head { height: auto; padding: 10px var(--edge); }
+  .ct-body { padding: 10px var(--edge) 0; }
+  .ct-scroll { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .ct-row { flex-wrap: wrap; align-items: flex-start; gap: 4px 10px; padding: 10px 12px; }
+  .ct-when { width: 48px; }
+  .ct-main { flex: 1 1 120px; }
+  .ct-row .ct-acts { flex: 1 0 100%; flex-direction: row; justify-content: flex-end; gap: 6px; }
+  .ct-write { height: 27px; padding: 0 10px; font-size: 11px; }
+  .ct-done { height: 27px; font-size: 10.5px; padding: 0 9px; }
+  .ct-card-dday { margin-left: 0; }
+  .ct-card-title { font-size: 13.5px; }
+  .contract-bar .ct-btn { height: 34px; font-size: 12.5px; }
+}
