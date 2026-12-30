@@ -21,8 +21,8 @@
 
   // 지급 일정 항목 — 문자(templates.js)와 같은 이름·순서
   var PAY_DEFS = [
-    { key: 'yakjeong', label: '약정금' },
     { key: 'jeong', label: '가계약금' },
+    { key: 'yakjeong', label: '약정금' },
     { key: 'gyeyak', label: '계약금' },
     { key: 'jung', label: '중도금' },
     { key: 'jan', label: '잔금' }

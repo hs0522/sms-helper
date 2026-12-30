@@ -2492,7 +2492,7 @@
   }
 
   function renderCtSchedule(box, list) {
-    var order = { yakjeong: 0, jeong: 1, gyeyak: 2, jung: 3, jan: 4 };
+    var order = { jeong: 0, yakjeong: 1, gyeyak: 2, jung: 3, jan: 4 };
     var upcoming = [], past = [], done = [];
     list.forEach(function (c) {
       CT.scheduleOf(c).forEach(function (e) {

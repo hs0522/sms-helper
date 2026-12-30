@@ -2606,7 +2606,7 @@ class AppTest(unittest.TestCase):
                    panelRight: +document.querySelector('.form-panel').getBoundingClientRect().right.toFixed(1)};
         }""")
         self.assertLessEqual(info['scrollW'], info['winW'], '390px 가로 넘침')
-        self.assertEqual([r['label'] for r in info['rows']], ['약정금', '가계약금', '계약금', '중도금', '잔금'])
+        self.assertEqual([r['label'] for r in info['rows']], ['가계약금', '약정금', '계약금', '중도금', '잔금'])
         for r in info['rows']:
             with self.subTest(row=r['label']):
                 self.assertGreaterEqual(r['amountFont'], 16, '금액 칸 글씨가 16px 미만')
@@ -2650,7 +2650,7 @@ class AppTest(unittest.TestCase):
           return { rows, scrollW: document.documentElement.scrollWidth, winW: window.innerWidth };
         }""")
         self.assertLessEqual(info2['scrollW'], info2['winW'], 't10 390px 가로 넘침')
-        self.assertEqual([r['label'] for r in info2['rows']], ['약정금', '가계약금', '계약금', '중도금', '잔금'])
+        self.assertEqual([r['label'] for r in info2['rows']], ['가계약금', '약정금', '계약금', '중도금', '잔금'])
         for r in info2['rows']:
             with self.subTest(row='t10 ' + r['label']):
                 self.assertTrue(r['sameRow'], 't10 일정·금액 한 줄')
@@ -3847,9 +3847,9 @@ class AppTest(unittest.TestCase):
           return [a.color === b.color, a.fontSize === b.fontSize, a.fontWeight === b.fontWeight];
         }""")
         self.assertEqual(same, [True, True, True], '섹션 라벨이 특약과 다른 모양이다')
-        # 약정금 → 가계약금 → 계약금 → 중도금 → 잔금 다섯 항목이 늘 서 있다
+        # 가계약금 → 약정금 → 계약금 → 중도금 → 잔금 다섯 항목이 늘 서 있다
         names = [r['name'] for r in self.pay_rows()]
-        self.assertEqual(names, ['약정금', '가계약금', '계약금', '중도금', '잔금'])
+        self.assertEqual(names, ['가계약금', '약정금', '계약금', '중도금', '잔금'])
         self.assertEqual(len(self.page.query_selector_all('#fields .pay-row .date-btn')), 5, '줄마다 일정 버튼')
         self.assertEqual(len(self.page.query_selector_all('#fields .pay-row .pay-amount .money-box')), 5)
         self.assertEqual(len(self.page.query_selector_all('#fields .pay-row .pay-hint')), 5, '줄마다 원단위 환산 줄')
@@ -3940,7 +3940,7 @@ class AppTest(unittest.TestCase):
         self.pick_with('t10', {'trade': '매매', 'kind': '잔금'})
         self.assertEqual(self.page.inner_text('#fields .paytable-title').strip(), '지급 일정')
         names = [r['name'] for r in self.pay_rows()]
-        self.assertEqual(names, ['약정금', '가계약금', '계약금', '중도금', '잔금'])
+        self.assertEqual(names, ['가계약금', '약정금', '계약금', '중도금', '잔금'])
         kinds = self.js("() => [...document.querySelectorAll('#fields [data-seg=\"kind\"]')].map(b => b.dataset.value)")
         self.assertEqual(kinds, ['약정', '계약', '중도금', '잔금'], '매매는 네 칸')
         # 거래 유형 줄은 없애고 매물칸의 [매매][전세][월세]로 고른다
@@ -3951,14 +3951,14 @@ class AppTest(unittest.TestCase):
         kinds = self.js("() => [...document.querySelectorAll('#fields [data-seg=\"kind\"]')].map(b => b.dataset.value)")
         self.assertEqual(kinds, ['계약', '중도금', '잔금'], '전세는 세 칸')
         names = [r['name'] for r in self.pay_rows()]
-        self.assertEqual(names, ['약정금', '가계약금', '계약금', '중도금', '잔금'], '전세도 같은 포맷')
+        self.assertEqual(names, ['가계약금', '약정금', '계약금', '중도금', '잔금'], '전세도 같은 포맷')
         self.assertEqual(len(self.page.query_selector_all('#fields [data-money="rent"]')), 0)
         self.page.click('#fields [data-prop-trade="prop"][data-value="월세"]')
         self.wait(150)
         self.assertEqual(len(self.page.query_selector_all('#fields [data-money="rent"]')), 1,
                          '월세일 때만 월차임 칸')
         names = [r['name'] for r in self.pay_rows()]
-        self.assertEqual(names, ['약정금', '가계약금', '계약금', '중도금', '잔금'], '월세도 같은 포맷')
+        self.assertEqual(names, ['가계약금', '약정금', '계약금', '중도금', '잔금'], '월세도 같은 포맷')
         # 매매대금 입력칸은 없고, 지급 일정 금액을 더한 총합계가 아래에 나온다
         self.page.click('#fields [data-prop-trade="prop"][data-value="매매"]')
         self.wait(150)
@@ -4148,6 +4148,30 @@ class AppTest(unittest.TestCase):
         self.wait(200)
         self.assertIn('기지급한 약정금 10,000,000원은 계약일에 전액 반환받고, 계약금 67,500,000원은 약정금을 차감하지 않고 전액 입금합니다.',
                       self.text())
+
+    def test_t8_jeong_in_yakjeong(self):
+        # 가계약 단계에서 약정금을 잡았으면 가계약금은 약정금에 포함되고, 약정일에는 차액을 지급한다
+        self.pick('t8')
+        self.page.click('#fields [data-seg="kind"][data-value="가계약"]')
+        self.wait(150)
+        self.pay_fill('yakjeong', 1000)
+        self.pay_fill('jeong', 200)
+        self.wait(200)
+        body = self.text()
+        self.assertIn('기지급한 가계약금 2,000,000원은 약정금에 포함하며, 약정일에는 약정금 총액 10,000,000원 중 차액 8,000,000원을 지급합니다.', body)
+        self.assertNotIn('전액 반환받고', body)
+
+    def test_t8_jeong_in_yak_stage(self):
+        # 약정 단계에서 가계약금을 먼저 냈으면 약정금 문구로 차액을 안내한다
+        self.pick('t8')
+        self.page.click('#fields [data-seg="kind"][data-value="약정"]')
+        self.wait(150)
+        self.pay_fill('yakjeong', 1000)
+        self.pay_fill('jeong', 200)
+        self.wait(200)
+        body = self.text()
+        self.assertIn('기지급한 가계약금 2,000,000원은 약정금에 포함하며, 약정일에는 약정금 총액 10,000,000원 중 차액 8,000,000원을 지급합니다.', body)
+        self.assertNotIn('계약금에 포함하며', body)
 
     def test_fee_rate_brackets_and_boundaries(self):
         sale = [(4999, 0.6), (5000, 0.5), (19999, 0.5), (20000, 0.4), (89999, 0.4),
@@ -5558,7 +5582,7 @@ class AppTest(unittest.TestCase):
         m = re.search(r"var VERSION = '(v\d+\.\d+\.\d+)';", sw)
         self.assertIsNotNone(m, 'sw.js에 VERSION이 있다')
         ver = m.group(1)
-        self.assertEqual(ver, 'v1.4.17')
+        self.assertEqual(ver, 'v1.4.18')
         self.assertIn("'js/sync.js'", sw)
         # 새 파일(동호수 타입표)도 오프라인 캐시에 들어간다
         self.assertIn("'js/maraepu-types.js'", sw)
@@ -5571,11 +5595,11 @@ class AppTest(unittest.TestCase):
         with open(os.path.join(ROOT, 'index.html'), encoding='utf-8') as f:
             html = f.read()
         for f_ in ('icons', 'maraepu-types', 'core', 'templates', 'contracts', 'sync', 'app'):
-            self.assertIn(f'js/{f_}.js?v=1.4.17', html)
-        self.assertIn('styles.css?v=1.4.17', html)
+            self.assertIn(f'js/{f_}.js?v=1.4.18', html)
+        self.assertIn('styles.css?v=1.4.18', html)
         gradle = open(os.path.join(ROOT, 'android/app/build.gradle'), encoding='utf-8').read()
-        self.assertIn('versionCode 32', gradle)
-        self.assertIn("versionName '1.4.17'", gradle)
+        self.assertIn('versionCode 33', gradle)
+        self.assertIn("versionName '1.4.18'", gradle)
 
     def test_v1413_home_icons_white_background(self):
         """홈 화면·앱 아이콘은 흰 배경에 말풍선 56~60% — 삼성 스쿼클·원형 마스크에 잘리지 않게."""
@@ -5586,7 +5610,7 @@ class AppTest(unittest.TestCase):
             html = f.read()
         # iOS 는 180(흰 배경)만 고른다 — 192(투명)를 같이 두면 그쪽을 골라 까맣게 나온다
         apple = re.findall(r'<link rel="apple-touch-icon"[^>]*href="([^"]+)"', html)
-        self.assertEqual(apple, ['icons/icon-180.png?v=1.4.17'])
+        self.assertEqual(apple, ['icons/icon-180.png?v=1.4.18'])
 
         def art_frac(path):
             im = Image.open(os.path.join(ROOT, path)).convert('RGBA')
@@ -6055,7 +6079,7 @@ class AppTest(unittest.TestCase):
                 self.page.fill(f'#fields [data-money="{base_field}"]', base)
                 self.wait(150)
                 names = [r['name'] for r in self.pay_rows()]
-                self.assertEqual(names, ['약정금', '가계약금', '계약금', '중도금', '잔금'])
+                self.assertEqual(names, ['가계약금', '약정금', '계약금', '중도금', '잔금'])
                 self.pay_rate('gyeyak', 10)
                 expect = '7,600' if trade == '매매' else '1,000'
                 self.assertEqual(self.page.input_value('#fields [data-pay-amt="gyeyak"][data-pay-idx="0"]'), expect)
@@ -6303,7 +6327,7 @@ class AppTest(unittest.TestCase):
                   });
                 }""")
                 labels = [r['label'] for r in info]
-                self.assertEqual(labels, ['약정금', '가계약금 1차', '가계약금 2차', '계약금', '중도금', '잔금'])
+                self.assertEqual(labels, ['가계약금 1차', '가계약금 2차', '약정금', '계약금', '중도금', '잔금'])
                 for r in info:
                     with self.subTest(row=r['label']):
                         self.assertFalse(r['nameClipped'], f"{r['label']} 이름이 잘린다")
@@ -6409,7 +6433,7 @@ class AppTest(unittest.TestCase):
                 }""")
                 self.assertEqual(len(info), 6, '지급 일정 행 수')
                 self.assertEqual([r['label'] for r in info],
-                                 ['약정금', '가계약금', '계약금', '중도금 1차', '중도금 2차', '잔금'])
+                                 ['가계약금', '약정금', '계약금', '중도금 1차', '중도금 2차', '잔금'])
                 for r in info:
                     with self.subTest(row=r['label']):
                         self.assertAlmostEqual(r['date']['t'], r['amount']['t'], delta=0.6,
@@ -6661,7 +6685,7 @@ class AppTest(unittest.TestCase):
             ('t8', {'kind': '가계약',
                     'account': '국민 123456-01-234567 홍길동', 'prop': prop,
                     'yakjeongAmount': '1000', 'yakjeongDate': day(2026, 11, 27),
-                    'jeongAmount': '3000', 'jeongDate': day(2026, 11, 28),
+                    'jeongAmount': '300', 'jeongDate': day(2026, 11, 28),
                     'gyeyakAmount': '24700', 'gyeyakDate': day(2026, 12, 5),
                     'jungAmount': '61750', 'jungDate': day(2027, 1, 10),
                     'janDate': day(2027, 2, 20), 'permit': True, 'mortgage': True,
@@ -6670,17 +6694,16 @@ class AppTest(unittest.TestCase):
               '- 물건지 : 마포래미안푸르지오 404동 1903호',
               '- 입금계좌 : 국민은행 123456-01-234567 홍길동',
               '■ 계약금액 및 지급 일정', '- 매매대금 : 2,470,000,000원',
-              '- 약정금 : 10,000,000원', '- 가계약금 : 30,000,000원',
+              '- 가계약금 : 3,000,000원', '- 약정금 : 10,000,000원',
               '- 계약금 10% : 247,000,000원', '- 중도금 25% : 617,500,000원',
               '- 잔금 : 1,605,500,000원',
               '계약금 지급 일정은 토지거래허가 진행 상황에 따라 쌍방이 협의하여 조정할 수 있습니다.',
-              '기지급한 약정금 10,000,000원은 계약일에 전액 반환받고',
-              '기지급한 가계약금 30,000,000원은 계약금에 포함하며',
+              '기지급한 가계약금 3,000,000원은 약정금에 포함하며, 약정일에는 약정금 총액 10,000,000원 중 차액 7,000,000원을 지급합니다.',
               '■ 특약사항', '1. 본 부동산은 토지거래허가구역에 소재하므로',
               '4. 가계약 성립 후 정당한 사유 없이',
               '등기사항전부증명서상 주식회사 카카오뱅크를 채권자로 하는 채권최고액 120,000,000원',
               '위 내용에 동의하시는 경우 매도인께서는 입금계좌를 회신해 주시기 바랍니다.', S],
-             ['[', ']']),
+             ['[', ']', '전액 반환받고']),
             ('t8', {'kind': '약정', 'prop': prop, 'permit': True,
                     'yakjeongAmount': '3000', 'yakjeongDate': day(2026, 11, 27),
                     'gyeyakAmount': '24700', 'gyeyakDate': day(2026, 12, 5)},
@@ -6996,7 +7019,7 @@ class AppTest(unittest.TestCase):
                 self.page.evaluate("t => window.SMSApp.openTemplate(t, {})", tid)
                 self.wait(150)
                 rows = self.pay_rows()
-                self.assertEqual([r['name'] for r in rows], ['약정금', '가계약금', '계약금', '중도금', '잔금'])
+                self.assertEqual([r['name'] for r in rows], ['가계약금', '약정금', '계약금', '중도금', '잔금'])
                 self.assertEqual([r['idx'] for r in rows], [0, 0, 0, 0, 0], '2차 이상이 미리 열려 있다')
                 self.assertEqual([r['amt'] for r in rows], ['', '', '', '', ''], '금액이 미리 채워져 있다')
                 self.assertEqual([r['rate'] for r in rows], [None, None, '', '', None], '비율이 미리 채워져 있다')
@@ -7364,7 +7387,7 @@ class AppTest(unittest.TestCase):
                 }""")
                 self.assertLessEqual(info['docW'], info['winW'], f'{w} 가로 넘침')
                 self.assertEqual([r['label'] for r in info['rows']],
-                                 ['약정금', '가계약금 1차', '가계약금 2차', '계약금', '중도금', '잔금'])
+                                 ['가계약금 1차', '가계약금 2차', '약정금', '계약금', '중도금', '잔금'])
                 for r in info['rows']:
                     with self.subTest(row=f"{w} {r['label']}"):
                         self.assertTrue(r['inNameCol'], '항목 이름이 왼쪽 구분 칸(.pay-name) 안에 없다')

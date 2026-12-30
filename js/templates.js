@@ -43,13 +43,13 @@
     return ' ' + (p == null ? fallback : p) + '%';
   }
 
-  /* ---------------- 공통 지급 일정 (약정금 · 가계약금 · 계약금 · 중도금 · 잔금) -------------
+  /* ---------------- 공통 지급 일정 (가계약금 · 약정금 · 계약금 · 중도금 · 잔금) -------------
      계약 조건 안내(t8)와 계약 일정 안내(t10)가 같은 포맷을 쓴다.
      · 1차 금액·일정은 평면 칸(amountId·dateId), 2차부터는 data.payExtra[항목] 배열에 담는다.
-     · 약정금·가계약금은 총합계에서 빼고, 잔금은 기준금액(매매가·보증금) − 계약금 − 중도금으로 자동 계산한다. */
+     · 가계약금·약정금은 총합계에서 빼고, 잔금은 기준금액(매매가·보증금) − 계약금 − 중도금으로 자동 계산한다. */
   var PAY_ITEM_DEFS = [
-    { key: 'yakjeong', label: '약정금', excludeSum: true },
     { key: 'jeong', label: '가계약금', excludeSum: true },
+    { key: 'yakjeong', label: '약정금', excludeSum: true },
     { key: 'gyeyak', label: '계약금', rate: true },
     { key: 'jung', label: '중도금', rate: true },
     { key: 'jan', label: '잔금', auto: true }
@@ -167,7 +167,7 @@
     var yakSum = payItemSum(d, yakjeong);
     var jeongSum = payItemSum(d, jeong);
     var gySum = payItemSum(d, gyeyak);
-    if (kind === '약정') return yakSum != null ? yakSum : gySum;
+    if (kind === '약정') return yakSum != null ? yakSum - (jeongSum || 0) : gySum;
     if (kind === '가계약') return jeongSum != null ? jeongSum : gySum;
     if (gySum != null) return gySum - (jeongSum || 0);
     return jeongSum;
@@ -842,8 +842,8 @@
           }
         }
         money = money
-          .concat(payLines('t8', d, items, yakjeong, ctx, { force: kind === '약정' }))
           .concat(payLines('t8', d, items, jeong, ctx, { force: kind === '가계약' }))
+          .concat(payLines('t8', d, items, yakjeong, ctx, { force: kind === '약정' }))
           .concat(payLines('t8', d, items, gyeyak, ctx, { force: true }))
           .concat(payLines('t8', d, items, jung, ctx))
           .concat(payLines('t8', d, items, jan, ctx, { force: true }));
@@ -861,14 +861,20 @@
           if (kind !== '계약' && d.permit) {
             blocks.push('계약금 지급 일정은 토지거래허가 진행 상황에 따라 쌍방이 협의하여 조정할 수 있습니다.');
           }
-          if (yakSum != null && kind !== '약정') {
+          // 가계약금이 합쳐지는 곳 — 약정 단계이거나 가계약 단계에서 약정금을 잡았으면 '약정금', 아니면 '계약금'
+          var toYak = (kind === '약정') || (kind === '가계약' && yakSum != null);
+          // 약정금 전액 반환 안내는 약정금을 이미 낸 계약 단계에서만
+          if (yakSum != null && kind === '계약') {
             blocks.push('기지급한 약정금 ' + won(yakSum) + '은 계약일에 전액 반환받고, 계약금 ' +
               wonOr(gySum, '(계약금)') + '은 약정금을 차감하지 않고 전액 입금합니다.');
           }
           if (jeongSum != null) {
-            var gyLeft = (gySum != null ? gySum : 0) - jeongSum;
-            blocks.push('기지급한 가계약금 ' + won(jeongSum) + '은 계약금에 포함하며, 계약일에는 계약금 총액 ' +
-              wonOr(gySum, '(계약금)') + ' 중 차액 ' + wonOr(gyLeft, '(차액)') + '을 지급합니다.');
+            var pool = toYak ? yakSum : gySum;
+            var poolName = toYak ? '약정금' : '계약금';
+            var poolDay = toYak ? '약정일' : '계약일';
+            var gyLeft = (pool != null ? pool : 0) - jeongSum;
+            blocks.push('기지급한 가계약금 ' + won(jeongSum) + '은 ' + poolName + '에 포함하며, ' + poolDay + '에는 ' + poolName + ' 총액 ' +
+              wonOr(pool, '(' + poolName + ')') + ' 중 차액 ' + wonOr(gyLeft, '(차액)') + '을 지급합니다.');
           }
           if (kind === '계약') {
             blocks.push('잔금일에 잔금 지급과 소유권이전등기 절차를 진행하며, 매도인은 이에 필요한 사항에 협조합니다.');
@@ -1014,7 +1020,7 @@
           rows.push('- 보증금 : ' + (dep || '(보증금)'));
           if (pp.trade === '월세') rows.push('- 월차임 : ' + (rentAmt2 || '(월차임)'));
         }
-        // 약정금 → 가계약금 → 계약금 → 중도금 → 잔금 (차수가 여럿이면 1차·2차로)
+        // 가계약금 → 약정금 → 계약금 → 중도금 → 잔금 (차수가 여럿이면 1차·2차로)
         items10.forEach(function (item) {
           // 12번은 요율 없이 항목명만 — 2차 수정본의 금액 세부사항 모양
           rows = rows.concat(payLines('t10', d, items10, item, ctx,
